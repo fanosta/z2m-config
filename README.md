@@ -93,7 +93,7 @@ Inside the container the config must set `host: 0.0.0.0`. The server runs as uid
 Scenes are stored in the bulbs (Zigbee Scenes cluster), so remotes, zigbee2mqtt and Home Assistant can recall them without z2m-config or Home Assistant's integration.
 
 - **Light:** a scene is stored with group 0 and recalled on the light.
-- **Group:** every light in the group gets its own `scene_add` with the group's ID, so each light can have a different colour. The group recalls it.
+- **Group:** every light in the group stores its own state with the group's ID, so each light can have a different colour. The group recalls it.
 
 The presets come from the Home Assistant integration [hass-scene_presets](https://github.com/Hypfer/hass-scene_presets) (Apache-2.0). It serves them, custom presets included, without login at `/assets/scene_presets/scene_presets.json`; set that URL as `scene_presets.url`. The preset images are served next to it, also without login; the browser loads them from there, so that URL must be reachable from the browser too. Only the data is used; z2m-config writes the scenes itself. The colours are assigned like the integration does without shuffle:
 
@@ -103,6 +103,15 @@ The presets come from the Home Assistant integration [hass-scene_presets](https:
 - dimmable-only lights get brightness only
 
 A scene ID that is already in use is replaced. Scene IDs go from 1 to 255.
+
+Saving works like zigbee2mqtt's frontend, so the bulbs choose the scene's transition themselves (`scene_add` would store 0 s unless given one):
+
+1. An existing scene with the same ID is removed: `scene_store` would keep its transition.
+2. All lights are set to the preset at once, without transition, and each must report the new state.
+3. Each light gets `scene_store` (with the group's ID for a group scene).
+4. All lights are set back to their state from before, like after a preview.
+
+The lights visibly change while a scene is saved. A light that does not report the new state within 10 s is not stored; a light without a reported state is not restored.
 
 **Preview** sets the chosen preset on all lights at once, without storing a scene; changing the preset or brightness updates it. It sends no `transition`, so each light uses its own `transition` option (Lights page). The server remembers each light's last reported state (on/off, brightness, colour) from before the first preview. **End preview** restores it, **Keep lights** leaves the lights as they are. Leaving the page also restores it. Limits:
 
@@ -117,7 +126,7 @@ A scene ID that is already in use is replaced. Scene IDs go from 1 to 255.
 | Read attributes | `<name>/get`, then state on `<name>` |
 | Device attributes, schedules | `<name>/set`, confirmed by the next matching state message |
 | Options | `bridge/request/{device,group}/options`, confirmed by `bridge/response/...` |
-| Scenes | `scene_add`/`scene_remove` on `<name>/set`, confirmed by the next `bridge/groups` (zigbee2mqtt logs failures to `bridge/logging`) |
+| Scenes | `scene_store`/`scene_remove` on `<name>/set`, confirmed by the next `bridge/groups` (zigbee2mqtt logs failures to `bridge/logging`); the lights are set to the scene's state first and restored afterwards |
 | Preview | `state`/`brightness`/`color`/`color_temp` on each light's `<name>/set`, all at once, not confirmed |
 
 Device state is not retained. On startup and on **Refresh**/**Reload** the server sends `/get` requests, 100 ms apart, so the Zigbee mesh is not flooded.

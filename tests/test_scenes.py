@@ -54,23 +54,23 @@ def test_group_lights_sorted_without_non_lights():
     assert [d["friendly_name"] for d in dev.group_lights(GROUP, DEVICES)] == ["A Color", "B Ambiance", "C White"]
 
 
-def test_scene_payloads_per_capability_and_wrap():
-    preset = PRESETS.presets[0]
+def test_preset_states_per_capability_and_wrap():
     lights = dev.group_lights(GROUP, DEVICES)
-    out = dev.scene_payloads(lights, preset, scene=4, name="Two", transition=1.5, group_id=5)
+    out = dev.preset_states(lights, PRESETS.presets[0])
     assert [n for n, _ in out] == ["A Color", "B Ambiance", "C White"]
-    a, b, c = (p["scene_add"] for _, p in out)
-    assert a == {"ID": 4, "name": "Two", "transition": 1.5, "state": "ON", "brightness": 254,
-                 "group_id": 5, "color": {"x": 0.6, "y": 0.35}}
+    a, b, c = (s for _, s in out)
+    assert a == {"state": "ON", "brightness": 254, "color": {"x": 0.6, "y": 0.35}}
     assert abs(b["color_temp"] - 154) <= 3 and "color" not in b  # second colour (D65)
-    assert "color" not in c and "color_temp" not in c  # third light wraps, dimmable only
-    assert c["brightness"] == 254
+    assert c == {"state": "ON", "brightness": 254}  # third light wraps, dimmable only
+    assert dev.preset_states([COLOR], PRESETS.presets[0], brightness=10)[0][1]["brightness"] == 10
 
 
-def test_scene_payloads_light_scene_has_no_group():
-    out = dev.scene_payloads([COLOR], PRESETS.presets[0], scene=1, name="x", brightness=10)
-    assert "group_id" not in out[0][1]["scene_add"]
-    assert out[0][1]["scene_add"]["brightness"] == 10
+def test_state_matches():
+    target = {"state": "ON", "brightness": 10, "color": {"x": 0.6, "y": 0.35}}
+    assert dev.state_matches({**target, "color": {"x": 0.6001, "y": 0.3499, "hue": 5}, "linkquality": 9}, target)
+    assert not dev.state_matches({**target, "brightness": 11}, target)
+    assert not dev.state_matches({**target, "color": {"x": 0.5, "y": 0.35}}, target)
+    assert not dev.state_matches({"state": "ON", "brightness": 10}, target)
 
 
 def test_light_view():
@@ -95,6 +95,7 @@ def test_plan_scene_add_group():
     (op,) = ops
     assert op.kind == "scene_add" and op.target == 5 and op.indices == [0]
     assert [n for n, _ in op.payload["lights"]] == ["A Color", "B Ambiance", "C White"]
+    assert op.payload["name"] == "Two" and op.payload["group_id"] == 5
 
 
 @pytest.mark.parametrize("change, error", [
@@ -197,6 +198,17 @@ def client(monkeypatch: pytest.MonkeyPatch, presets_url: str | None = "https://h
                                        "B Ambiance": {"state": "OFF", "brightness": 20}})
     stub.scene_recall = lambda name, scene: stub.recalled.append((name, scene)) or True
     stub.set = lambda name, payload: stub.published.append((name, payload)) or True
+
+    async def set_and_confirm(name, payload, check):
+        stub.published.append((name, payload))
+        return check({**stub.state.get(name, {}), **payload}), "ok"
+
+    async def scene_command(name, payload, check):
+        stub.published.append((name, payload))
+        return True, "ok"
+
+    stub.set_and_confirm, stub.scene_command = set_and_confirm, scene_command
+    monkeypatch.setattr(app, "SCENE_SETTLE", 0)
     cfg = ScenePresets(url=presets_url) if presets_url else None
     return TestClient(app.create_app(stub, scene_presets=cfg), follow_redirects=False), stub
 
@@ -272,3 +284,18 @@ def test_preview_errors(monkeypatch):
 ])
 def test_restore_payload(state, payload):
     assert dev.restore_payload(state) == payload
+
+
+def test_scene_add_sets_lights_stores_and_restores(monkeypatch):
+    c, stub = client(monkeypatch)
+    change = {"kind": "scene_add", "id": 5, "scene": 3, "name": "Two", "preset": "p2", "brightness": 100}
+    assert c.post("/api/apply", json={"changes": [change]}).json() == [{"ok": True, "message": "ok"}]
+    names = [n for n, _ in stub.published]
+    assert stub.published[0] == ("Living", {"scene_remove": 3})  # scene 3 exists: keep no old transition
+    assert names[1:4] == ["A Color", "B Ambiance", "C White"]
+    assert all(p["transition"] == 0 and p["brightness"] == 100 for _, p in stub.published[1:4])
+    store = {"scene_store": {"ID": 3, "name": "Two", "group_id": 5}}
+    assert stub.published[4:7] == [(n, store) for n in ["A Color", "B Ambiance", "C White"]]
+    # restored afterwards; C White has no known state
+    assert stub.published[7:] == [("A Color", {"state": "ON", "brightness": 80, "color": {"x": 0.4, "y": 0.4}}),
+                                  ("B Ambiance", {"state": "OFF"})]

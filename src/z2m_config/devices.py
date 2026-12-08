@@ -220,9 +220,11 @@ def thermostats_view(devices: list[dict], state: dict[str, dict],
 
 # --- scenes --------------------------------------------------------------------------
 #
-# Scenes are stored in the bulbs (ZCL Scenes cluster) with zigbee2mqtt's
-# ``scene_add``. A light's own scenes use group 0; a group's scenes are stored
-# per member with ``group_id``, so each member can get its own colour.
+# Scenes are stored in the bulbs (ZCL Scenes cluster) like zigbee2mqtt's frontend
+# does: set the lights to the scene's state, then ``scene_store``. The bulb then
+# chooses the scene's transition itself (``scene_add`` always stores one, 0 s if
+# not given). A light's own scenes use group 0; a group's scenes are stored per
+# member with ``group_id``, so each member can get its own colour.
 # https://www.zigbee2mqtt.io/guide/usage/scenes.html
 
 SCENE_ID_MIN, SCENE_ID_MAX = 1, 255  # scene 0 of group 0 is reserved
@@ -346,17 +348,18 @@ def preset_states(lights: list[dict], preset: Preset,
     return out
 
 
-def scene_payloads(lights: list[dict], preset: Preset, *, scene: int, name: str,
-                   brightness: int | None = None, transition: float = 0,
-                   group_id: int | None = None) -> list[tuple[str, dict[str, Any]]]:
-    """One ``scene_add`` payload per light, storing its ``preset_states`` state."""
-    out = []
-    for light, state in preset_states(lights, preset, brightness):
-        add: dict[str, Any] = {"ID": scene, "name": name, "transition": transition, **state}
-        if group_id is not None:
-            add["group_id"] = group_id
-        out.append((light, {"scene_add": add}))
-    return out
+def state_matches(state: dict[str, Any], target: dict[str, Any]) -> bool:
+    """Whether a light's reported ``state`` has the values of a ``preset_states`` state."""
+    for key, value in target.items():
+        current = state.get(key)
+        if key == "color":
+            if not isinstance(current, dict) or any(
+                    not isinstance(current.get(c), (int, float)) or abs(current[c] - value[c]) > 0.002
+                    for c in ("x", "y")):
+                return False
+        elif current != value:
+            return False
+    return True
 
 
 def restore_payload(state: dict[str, Any]) -> dict[str, Any] | None:
@@ -435,7 +438,6 @@ class SceneAdd(_SceneTarget):
     name: str = Field(min_length=1, max_length=64)
     preset: str
     brightness: int | None = Field(None, ge=1, le=BRIGHTNESS_MAX)
-    transition: float = Field(0, ge=0, le=300)
 
 
 class SceneRemove(_SceneTarget):
@@ -586,6 +588,5 @@ def _plan_scene(ch: SceneAdd | SceneRemove, by_ieee: dict[str, dict], by_group: 
     preset = presets.find(ch.preset)
     if preset is None:
         raise ChangeError(f"unknown preset {ch.preset!r}")
-    payloads = scene_payloads(lights, preset, scene=ch.scene, name=ch.name,
-                              brightness=ch.brightness, transition=ch.transition, group_id=group_id)
-    return Op("scene_add", target, {"scene": ch.scene, "lights": payloads})
+    return Op("scene_add", target, {"scene": ch.scene, "name": ch.name, "group_id": group_id,
+                                    "lights": preset_states(lights, preset, ch.brightness)})

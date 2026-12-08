@@ -236,15 +236,19 @@ renderStatus();
 connectEvents();
 
 // Re-render `container` with `render()`. `now` renders unconditionally; `request`
-// renders unless the user is typing, has a dropdown open, or `busy()` is true, in
-// which case it is deferred; `soon` is a debounced `request` for live updates;
-// `flush()` runs a deferred render once the interaction is over.
+// renders unless the user is typing, pressing a pointer, has a dropdown open, or
+// `busy()` is true, in which case it is deferred; `soon` is a debounced `request`
+// for live updates; `flush()` runs a deferred render once the interaction is over.
 export function renderer(container, render, { busy } = {}) {
   let deferred = false;
   let timer = null;
+  // A pointer press inside the container. Leaving an input with a click flushes a
+  // deferred render on focusout, between mousedown and mouseup; the click would then
+  // land on a replaced button and be lost. So wait until the press (and its click) is over.
+  let pressed = false;
   const editing = () => {
     const a = document.activeElement;
-    return busy?.() || container.querySelector(".dropdown-menu.show") !== null ||
+    return pressed || busy?.() || container.querySelector(".dropdown-menu.show") !== null ||
       (a && container.contains(a) && a.matches("select, input:not([type=checkbox])"));
   };
   const run = () => {
@@ -256,6 +260,14 @@ export function renderer(container, render, { busy } = {}) {
     render();
   };
   const flush = () => deferred && setTimeout(run, 0);
+  const release = () => {
+    if (!pressed) return;
+    pressed = false;
+    flush(); // runs after the click, which is dispatched together with pointerup
+  };
+  container.addEventListener("pointerdown", () => (pressed = true));
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
   container.addEventListener("focusout", flush);
   container.addEventListener("hidden.bs.dropdown", flush);
   return {

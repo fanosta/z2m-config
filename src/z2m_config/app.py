@@ -27,6 +27,9 @@ log = logging.getLogger(__name__)
 
 STATIC = Path(__file__).parent / "static"
 GET_SPACING = 0.1  # seconds between /get requests, to not flood the Zigbee mesh
+# Wait after the lights report a scene's state before storing it, so a bulb that is
+# still adjusting does not store an in-between value.
+SCENE_SETTLE = 0.3
 PAGES = ("/lights", "/thermostat")  # single-page app; the frontend picks the tab by path
 LIGHT_PAGE = "/light/"  # + friendly name: scenes of one light or group
 
@@ -119,14 +122,37 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None,
         if op.kind == "scene_remove":
             return await z2m.scene_command(name, {"scene_remove": scene},
                                            lambda: scene not in current_scene_ids(name))
-        failed = []
-        lights = op.payload["lights"]
-        for light, payload in lights:
-            ok, message = await z2m.scene_command(light, payload,
-                                                  lambda: scene in current_scene_ids(name))
+        # Like zigbee2mqtt's frontend: set the lights, then scene_store, so the bulb picks
+        # the transition. scene_store keeps an existing scene's transition: remove it first.
+        if scene in current_scene_ids(name):
+            ok, message = await z2m.scene_command(name, {"scene_remove": scene},
+                                                  lambda: scene not in current_scene_ids(name))
             if not ok:
-                failed.append(f"{light}: {message}")
-            await asyncio.sleep(GET_SPACING)
+                return False, f"removing the old scene failed: {message}"
+        lights: list[tuple[str, dict[str, Any]]] = op.payload["lights"]
+        saved = {light: dev.restore_payload(z2m.state.get(light, {})) for light, _ in lights}
+        store = {"ID": scene, "name": op.payload["name"]}
+        if op.payload["group_id"] is not None:
+            store["group_id"] = op.payload["group_id"]
+        failed = []
+        try:
+            # all lights at once and without transition, confirmed by their state messages
+            applied = await asyncio.gather(*(
+                z2m.set_and_confirm(light, {**state, "transition": 0},
+                                    lambda s, state=state: dev.state_matches(s, state))
+                for light, state in lights))
+            await asyncio.sleep(SCENE_SETTLE)
+            for (light, _), (ok, message) in zip(lights, applied):
+                if ok:
+                    ok, message = await z2m.scene_command(light, {"scene_store": store},
+                                                          lambda: scene in current_scene_ids(name))
+                    await asyncio.sleep(GET_SPACING)
+                if not ok:
+                    failed.append(f"{light}: {message}")
+        finally:
+            for light, payload in saved.items():  # back to the state from before, all at once
+                if payload is not None:
+                    z2m.set(light, payload)
         if failed:
             return False, f"stored on {len(lights) - len(failed)}/{len(lights)} lights; " + "; ".join(failed)
         return True, "dry-run: not sent" if z2m.dry_run else "ok"

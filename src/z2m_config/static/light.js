@@ -10,8 +10,10 @@ let data = null; // GET /api/light/<name>
 let error = null;
 let presets = null; // GET /api/scene-presets
 let presetError = null;
-const form = { preset: null, scene: null, name: "", brightness: null, transition: 0, category: "" };
+const form = { preset: null, scene: null, name: "", brightness: null, category: "", search: "" };
 
+// Renders after async work (server replies, live events, timers) use view.request():
+// view.now() would replace the page while the user types or is mid-click.
 const view = renderer(root, render);
 const apiPath = () => `/api/light/${encodeURIComponent(name)}`;
 const CAPABILITY = { color: "colour", color_temp: "colour temperature", brightness: "brightness only" };
@@ -24,17 +26,17 @@ async function load() {
     data = null;
     error = e.message;
   }
-  view.now();
+  view.request();
 }
 
-async function loadPresets(refresh = false) {
+async function loadPresets() {
   try {
-    presets = await api("GET", `/api/scene-presets${refresh ? "?refresh=true" : ""}`);
+    presets = await api("GET", "/api/scene-presets");
     presetError = null;
   } catch (e) {
     presetError = e.message.includes(": 404 ") ? "Scene presets are not configured (scene_presets.url)." : e.message;
   }
-  view.now();
+  view.request();
 }
 
 // --- staged scene changes ------------------------------------------------------------------
@@ -60,9 +62,9 @@ function stageAdd() {
   const scene = form.scene ?? nextFreeId();
   const sceneName = form.name.trim() || preset.name;
   const change = { kind: "scene_add", ...target(), scene, name: sceneName, preset: preset.id,
-    brightness: form.brightness, transition: form.transition ?? 0 };
+    brightness: form.brightness };
   store.set(change, `${data.name}: add scene ${scene} “${sceneName}”`);
-  Object.assign(form, { preset: null, scene: null, name: "", brightness: null, transition: 0 });
+  Object.assign(form, { preset: null, scene: null, name: "", brightness: null });
 }
 
 function toggleDelete(scene) {
@@ -89,7 +91,7 @@ async function startPreview() {
   if (first && r.unknown.length) {
     toast(`State unknown, not restored after the preview: ${r.unknown.join(", ")}`, "warning");
   }
-  view.now();
+  view.request();
 }
 
 // Send a running preview again after the preset or brightness changed; `delay`
@@ -105,7 +107,7 @@ async function endPreview(restore, n = name) {
   await api("POST", `${previewPath(n)}/end?restore=${restore}`);
   if (n === name && data) {
     data.preview = false;
-    view.now();
+    view.request();
   }
 }
 
@@ -172,29 +174,97 @@ function presetPicker() {
     presets.categories.map((c) => el("option", { value: c.id, selected: c.id === form.category }, c.name)));
   category.addEventListener("change", () => {
     form.category = category.value;
-    root.querySelector(".preset-grid")?.scrollTo(0, 0); // other presets: start at the top
-    view.now();
+    filterSoon(grid);
   });
-  const reload = el("button", { class: "btn btn-sm btn-outline-secondary", type: "button",
-    title: "Load the presets from Home Assistant again" }, "Reload");
-  reload.addEventListener("click", () => busy(reload, () => loadPresets(true)));
 
-  const shown = presets.presets.filter((p) => !form.category || p.categoryId === form.category);
-  return el("div", {},
-    el("div", { class: "d-flex gap-2 mb-2" }, category, reload),
-    el("div", { class: "preset-grid" }, shown.map((p) => el("button", {
-      type: "button", class: `btn btn-sm text-start preset-tile ${p.id === form.preset ? "btn-primary" : "btn-outline-secondary"}`,
-      onclick: () => {
-        form.preset = p.id;
-        updatePreview();
-        view.now();
-      },
-    },
+  // The tiles are reused (see presetTile); filtering only hides and reorders them, so
+  // typing neither re-creates the images nor takes the focus from the search box.
+  const empty = el("div", { class: "small text-body-secondary", hidden: true }, "No presets match.");
+  const grid = el("div", { class: "preset-grid" }, presets.presets.map((p) => presetTile(p).button), empty);
+  applyFilter(grid);
+  const search = el("input", { class: "form-control form-control-sm", type: "search", value: form.search,
+    placeholder: "Search presets…", "aria-label": "Search presets", style: "max-width: 16rem" });
+  search.addEventListener("input", () => {
+    form.search = search.value;
+    filterSoon(grid);
+  });
+
+  return el("div", {}, el("div", { class: "d-flex gap-2 mb-2" }, category, search), grid);
+}
+
+// Tile of a preset, built once per preset object (a new preset list gets new tiles).
+// Re-creating all tiles with their images on every render or keystroke was slow.
+const tiles = new WeakMap(); // preset -> {button, text}
+
+function presetTile(p) {
+  let t = tiles.get(p);
+  if (!t) {
+    const button = el("button", { type: "button", class: "btn btn-sm text-start preset-tile", onclick: () => {
+      form.preset = p.id;
+      updatePreview();
+      view.now();
+    } },
     // Preset image from Home Assistant; the colour bar below shows the colours the lights get.
     p.imgUrl && el("img", { class: "preset-img", src: p.imgUrl, alt: "", loading: "lazy",
       onerror: (e) => e.currentTarget.remove() }),
     swatch(p.lights, `width: 100%; height: ${p.imgUrl ? ".5rem" : "1.25rem"}`),
-    el("div", { class: "small text-truncate mt-1" }, p.name)))));
+    el("div", { class: "small text-truncate mt-1" }, p.name));
+    const category = presets.categories.find((c) => c.id === p.categoryId)?.name ?? "";
+    t = { button, text: `${p.name} ${category}`.toLowerCase() };
+    tiles.set(p, t);
+  }
+  return t;
+}
+
+// Filter at most once per frame, so the search box shows each keystroke right away.
+let filterFrame = 0;
+
+function filterSoon(grid) {
+  cancelAnimationFrame(filterFrame);
+  filterFrame = requestAnimationFrame(() => {
+    applyFilter(grid);
+    grid.scrollTo(0, 0);
+  });
+}
+
+// Show the presets of the chosen category matching every search term (in name or
+// category), best match first (CSS order; equal scores keep the list order).
+function applyFilter(grid) {
+  const terms = form.search.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const p of presets.presets) {
+    const { button, text } = presetTile(p);
+    let score = form.category && p.categoryId !== form.category ? null : 0;
+    for (const term of terms) {
+      if (score === null) break;
+      const s = fuzzyScore(term, text);
+      score = s === null ? null : score + s;
+    }
+    button.hidden = score === null;
+    button.style.order = score ? String(-score) : "";
+    const selected = p.id === form.preset;
+    button.classList.toggle("btn-primary", selected);
+    button.classList.toggle("btn-outline-secondary", !selected);
+    if (score !== null) shown++;
+  }
+  grid.lastElementChild.hidden = shown > 0; // "No presets match."
+}
+
+// Fuzzy match of one search term: its characters appear in `text` in order. Consecutive
+// characters and word starts score higher; null if the term does not match.
+function fuzzyScore(term, text) {
+  let score = 0;
+  let from = 0;
+  let prev = -2;
+  for (const c of term) {
+    const i = text.indexOf(c, from);
+    if (i < 0) return null;
+    score += i === prev + 1 ? 3 : 1;
+    if (i === 0 || !/[\p{L}\p{N}]/u.test(text[i - 1])) score += 2;
+    prev = i;
+    from = i + 1;
+  }
+  return score;
 }
 
 function numberInput(key, attrs) {
@@ -230,9 +300,7 @@ function addForm() {
         existing && `replaces “${existing.name}”`),
       field("Name", nameInput),
       field("Brightness", numberInput("brightness", { min: 1, max: 254, placeholder: preset?.bri ?? "",
-        style: "width: 6rem" }), "1–254"),
-      field("Transition", numberInput("transition", { min: 0, max: 300, step: 0.1, style: "width: 6rem" }),
-        "seconds")),
+        style: "width: 6rem" }), "1–254")),
     preset && el("div", { class: "mt-3" },
       el("div", { class: "small text-body-secondary mb-1" }, "Colours per light"),
       el("ul", { class: "list-unstyled small mb-0" }, data.members.map((m, i) => el("li", {
@@ -275,7 +343,7 @@ function showLight(path) {
   if (next !== name) {
     name = next;
     data = null;
-    Object.assign(form, { preset: null, scene: null, name: "", brightness: null, transition: 0 });
+    Object.assign(form, { preset: null, scene: null, name: "", brightness: null });
     root.replaceChildren();
   }
   document.title = `${name} · z2m config`;
@@ -288,7 +356,7 @@ window.addEventListener("pagehide", () => {
   if (name && data?.preview) navigator.sendBeacon(`${previewPath()}/end`);
 });
 showLight(location.pathname); // common.js showed the first page before this module loaded
-onStoreChange(() => name && data && view.now());
+onStoreChange(() => name && data && view.request());
 onEvent((e) => {
   if (!location.pathname.startsWith(LIGHT_PAGE) || e.type !== "bridge") return;
   clearTimeout(load.timer);

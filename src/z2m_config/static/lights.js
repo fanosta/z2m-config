@@ -176,7 +176,9 @@ function render() {
       groupTable()));
 }
 
-onStoreChange(view.now);
+// request, not now: a cell edit is committed on blur, e.g. while the next control is
+// being clicked, and Apply/Discard finish while the user may be typing.
+onStoreChange(view.request);
 onEvent((e) => {
   if (e.type === "status") return;
   clearTimeout(load.timer);
