@@ -1,6 +1,8 @@
 // Light page (/light/<name>): the Zigbee scenes stored in one light or group, and a
 // form to add scenes from Home Assistant's scene presets (hass-scene_presets).
 
+/* global bootstrap */
+
 import { LIGHT_PAGE, api, busy, changeKey, el, onEvent, onPageChange, onStoreChange, pageLink, pendingBadge,
   renderer, store, toast, xyToRgb } from "./common.js";
 
@@ -16,7 +18,6 @@ const form = { preset: null, scene: null, name: "", brightness: null, category: 
 // view.now() would replace the page while the user types or is mid-click.
 const view = renderer(root, render);
 const apiPath = () => `/api/light/${encodeURIComponent(name)}`;
-const CAPABILITY = { color: "colour", color_temp: "colour temperature", brightness: "brightness only" };
 
 async function load() {
   try {
@@ -286,32 +287,43 @@ function addForm() {
   const nameInput = el("input", { class: "form-control form-control-sm", value: form.name,
     placeholder: preset?.name ?? "preset name", maxlength: 64 });
   nameInput.addEventListener("input", () => (form.name = nameInput.value));
-  const field = (label, control, hint) => el("div", { class: "col-auto" },
-    el("label", { class: "form-label small mb-1" }, label), control,
-    hint && el("div", { class: "form-text" }, hint));
+  // label above the control; a hint goes into the label line, so that all items of the
+  // row are label + one control high and line up at the bottom
+  const field = (label, control, hint) => el("div", {},
+    el("label", { class: "form-label small mb-1 text-nowrap" }, label,
+      hint && el("span", { class: "text-body-secondary" }, ` · ${hint}`)), control);
 
   const stage = el("button", { class: "btn btn-sm btn-primary", type: "button", disabled: !preset }, "Stage scene");
   stage.addEventListener("click", stageAdd);
 
+  // the preset's colour for each light, in light order; a tooltip names the light. The
+  // swatches are squares as high as the inputs (form-control-sm height, at .small font size).
+  const size = "calc(1.5em + .5rem + 2 * var(--bs-border-width))";
+  const colours = preset && el("div", { class: "d-flex flex-wrap small", style: "gap: .125rem" },
+  data.members.map((m, i) => {
+    const s = swatch([preset.lights[i % preset.lights.length]], `width: ${size}; height: ${size}`);
+    s.classList.add("swatch-tip"); // disposed in render()
+    new bootstrap.Tooltip(s, { title: m.name });
+    return s;
+  }));
+
+  // one line on wide screens, wrapping on narrow ones; the buttons stay on the right
   return el("div", { class: "card-body" },
     presetPicker(),
-    el("div", { class: "row g-3 mt-1 align-items-start" },
+    el("div", { class: "d-flex flex-wrap align-items-end gap-3 mt-3" },
       field("Scene ID", numberInput("scene", { min: 1, max: 255, placeholder: nextFreeId(), style: "width: 6rem" }),
         existing && `replaces “${existing.name}”`),
       field("Name", nameInput),
       field("Brightness", numberInput("brightness", { min: 1, max: 254, placeholder: preset?.bri ?? "",
-        style: "width: 6rem" }), "1–254")),
-    preset && el("div", { class: "mt-3" },
-      el("div", { class: "small text-body-secondary mb-1" }, "Colours per light"),
-      el("ul", { class: "list-unstyled small mb-0" }, data.members.map((m, i) => el("li", {
-        class: "d-flex align-items-center gap-2" },
-      swatch([preset.lights[i % preset.lights.length]], "width: 1rem; height: 1rem"),
-      m.name, el("span", { class: "text-body-secondary" }, `(${CAPABILITY[m.capability]})`))))),
-    el("div", { class: "mt-3 d-flex align-items-center gap-2" }, stage, previewControls(preset)));
+        style: "width: 6rem", title: "1–254" })),
+      colours,
+      el("div", { class: "d-flex align-items-center gap-2 ms-auto" }, stage, previewControls(preset))));
 }
 
 function render() {
   if (!name) return;
+  // A tooltip whose element is replaced would stay on screen.
+  for (const e of root.querySelectorAll(".swatch-tip")) bootstrap.Tooltip.getInstance(e)?.dispose();
   if (error) {
     root.replaceChildren(pageLink("/lights", "← Lights"), el("div", { class: "alert alert-danger mt-3" }, error));
     return;
