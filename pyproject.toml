@@ -1,0 +1,28 @@
+[project]
+name = "z2m-extra"
+version = "0.1.0"
+description = "Web UI for long-term zigbee2mqtt settings (Hue power-on behaviour, options, thermostat schedules)"
+readme = "README.md"
+authors = [
+    { name = "Marcel Nageler", email = "fanosta@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "authlib>=1.9.11",
+    "fastapi>=0.165",
+    "httpx2>=2.18.1",
+    "itsdangerous>=2.2.0",
+    "paho-mqtt>=2.2.0",
+    "pyyaml>=6.0.4",
+    "uvicorn>=0.55",
+]
+
+[project.scripts]
+z2m-extra = "z2m_extra.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=9.2"]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"

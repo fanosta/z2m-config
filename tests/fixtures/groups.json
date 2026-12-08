@@ -1,0 +1,254 @@
+[
+ {
+  "id": 1,
+  "friendly_name": "Storage Light",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010def920d"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010df11740"
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "friendly_name": "Dining Table",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880103a95772"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f647ee"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f64689"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801028e0c6a"
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "friendly_name": "Hallway",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880104a1b7ec"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010473805b"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "friendly_name": "Couch",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2835"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2a13"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "friendly_name": "Bathroom",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3d142"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3cfac"
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "friendly_name": "Living Room",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880103a95772"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f64689"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f647ee"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801028e0c6a"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2835"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2a13"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801047395af"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880104a1b7ec"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010473805b"
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "friendly_name": "All Lights",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3d142"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3cfac"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2af7"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2835"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2a13"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880103a95772"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f647ee"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f64689"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801028e0c6a"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010def920d"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010df11740"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010db81885"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880104a1b7ec"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010473805b"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801047395af"
+   },
+   {
+    "endpoint": 1,
+    "ieee_address": "0x1cc089fffe83d935"
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "friendly_name": "Lights minus Hallway",
+  "members": [
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3d142"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010de3cfac"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2af7"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2835"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010dbf2a13"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880103a95772"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f647ee"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x0017880102f64689"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801028e0c6a"
+   },
+   {
+    "endpoint": 1,
+    "ieee_address": "0x1cc089fffe83d935"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010def920d"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010df11740"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x001788010db81885"
+   },
+   {
+    "endpoint": 11,
+    "ieee_address": "0x00178801047395af"
+   }
+  ]
+ }
+]

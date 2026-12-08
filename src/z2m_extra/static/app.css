@@ -1,0 +1,116 @@
+/* Weekly schedule editor; everything else is plain Bootstrap. */
+.schedule-row {
+  display: grid;
+  grid-template-columns: 3rem 1fr 1.75rem;
+  gap: .5rem;
+  align-items: center;
+  margin-bottom: .375rem;
+}
+.schedule-axis { position: relative; height: 1rem; }
+.schedule-axis span {
+  position: absolute;
+  top: 0;
+  font-size: .6875rem;
+  color: var(--bs-secondary-color);
+  transform: translateX(-50%);
+}
+.schedule-axis span:first-child { transform: none; }
+.schedule-axis span:last-child { transform: translateX(-100%); }
+
+.schedule-bar {
+  position: relative;
+  height: 2.75rem;
+  touch-action: none;
+  user-select: none;
+}
+.schedule-segs {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
+}
+/* faint 3-hour grid over the segments */
+.schedule-segs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to right,
+    transparent 0 calc(12.5% - 1px),
+    rgb(0 0 0 / .06) calc(12.5% - 1px) 12.5%);
+}
+.schedule-bar.pending .schedule-segs { outline: 2px solid var(--bs-warning); outline-offset: 1px; }
+.schedule-bar.failed .schedule-segs { outline: 2px solid var(--bs-danger); outline-offset: 1px; }
+
+.schedule-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.15;
+  cursor: pointer; /* colours are set inline from the temperature */
+}
+.schedule-seg span { font-size: .8125rem; font-weight: 600; }
+.schedule-seg small { font-size: .6875rem; opacity: .85; }
+.schedule-seg.selected { box-shadow: inset 0 0 0 2px var(--bs-emphasis-color); }
+.schedule-seg:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+@container (max-width: 4.75rem) { .schedule-seg small { display: none; } }
+@container (max-width: 1.75rem) { .schedule-seg span { display: none; } }
+
+/* period editor: a Bootstrap popover anchored below the selected period */
+.schedule-cell { position: relative; }
+.popover.schedule-popout {
+  position: absolute; /* Bootstrap leaves positioning to Popper; we place it in JS */
+  top: calc(100% + var(--bs-popover-arrow-height));
+  left: 0;
+  z-index: 1015; /* above the schedule, below the sticky navbar */
+  width: max-content;
+}
+.schedule-popout > .popover-arrow { position: absolute; } /* also left to Popper by Bootstrap */
+
+/* draggable boundary between two segments */
+.schedule-handle {
+  position: absolute;
+  top: -.25rem;
+  bottom: -.25rem;
+  width: .75rem;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  z-index: 1;
+}
+.schedule-handle::before {
+  content: "";
+  position: absolute;
+  top: .25rem;
+  bottom: .25rem;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--bs-body-bg);
+}
+.schedule-handle:hover::before,
+.schedule-handle:focus-visible::before,
+.schedule-handle.active::before { width: 3px; background: var(--bs-primary); }
+.schedule-handle:focus-visible { outline: none; }
+
+/* live value while dragging */
+.schedule-badge {
+  position: absolute;
+  bottom: calc(100% + .25rem);
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.temp-scale {
+  display: inline-block;
+  width: 12rem;
+  height: .625rem;
+  border-radius: 1rem; /* gradient set inline from the temperature stops */
+}

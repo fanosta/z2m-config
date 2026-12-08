@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>z2m extra</title>
+  <link rel="icon" href="data:,">
+  <script>
+    // Follow the OS colour scheme (Bootstrap 5.3 colour modes).
+    const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => document.documentElement.dataset.bsTheme = darkQuery.matches ? "dark" : "light";
+    applyTheme();
+    darkQuery.addEventListener("change", applyTheme);
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="bg-body-tertiary">
+  <nav class="navbar navbar-expand bg-body border-bottom sticky-top">
+    <div class="container-fluid gap-3 flex-wrap">
+      <span class="navbar-brand mb-0 h1">z2m extra</span>
+      <ul class="nav nav-underline" role="tablist">
+        <li class="nav-item" role="presentation">
+          <a class="nav-link" href="/lights" data-bs-toggle="tab" data-bs-target="#lights" role="tab">Lights</a>
+        </li>
+        <li class="nav-item" role="presentation">
+          <a class="nav-link" href="/thermostat" data-bs-toggle="tab" data-bs-target="#thermostats" role="tab">Thermostat</a>
+        </li>
+      </ul>
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <span id="dry-run" class="badge text-bg-info d-none" title="Writes are logged by the server, not published">dry run</span>
+        <span id="connection" class="badge text-bg-secondary">connecting…</span>
+        <div class="dropdown">
+          <button id="pending" class="btn btn-sm btn-warning dropdown-toggle" type="button"
+                  data-bs-toggle="dropdown" data-bs-auto-close="outside" disabled>0 pending</button>
+          <ul id="pending-list" class="dropdown-menu dropdown-menu-end small"></ul>
+        </div>
+        <button id="discard" class="btn btn-sm btn-outline-secondary" type="button" disabled>Discard</button>
+        <button id="apply" class="btn btn-sm btn-primary" type="button" disabled>Apply</button>
+        <span id="user" class="d-none small text-body-secondary text-nowrap">
+          <span id="user-name"></span> · <a href="/auth/logout">Log out</a>
+        </span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid py-3 tab-content">
+    <!-- the page matching the URL is shown by common.js -->
+    <section id="lights" class="tab-pane fade" role="tabpanel"></section>
+    <section id="thermostats" class="tab-pane fade" role="tabpanel"></section>
+  </main>
+
+
+  <div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+  <script type="module" src="/lights.js"></script>
+  <script type="module" src="/heating.js"></script>
+</body>
+</html>

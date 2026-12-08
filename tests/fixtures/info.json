@@ -1,0 +1,68 @@
+{
+ "version": "2.14.3",
+ "config": {
+  "devices": {
+   "0x0017880103a95772": {
+    "friendly_name": "Dining Table 1",
+    "optimistic": true
+   },
+   "0x001788010d2a5d00": {
+    "friendly_name": "Storage Dimmer"
+   },
+   "0x001788010db81885": {
+    "friendly_name": "Toilet Light",
+    "optimistic": true,
+    "retain": true
+   },
+   "0xa4c138251ab7ffff": {
+    "friendly_name": "Living Room Heating"
+   }
+  },
+  "groups": {
+   "1": {
+    "friendly_name": "Storage Light",
+    "optimistic": true,
+    "retain": true
+   },
+   "2": {
+    "friendly_name": "Dining Table",
+    "optimistic": true,
+    "retain": true
+   },
+   "3": {
+    "friendly_name": "Hallway",
+    "optimistic": true,
+    "retain": true
+   },
+   "4": {
+    "friendly_name": "Couch",
+    "optimistic": true,
+    "retain": true
+   },
+   "5": {
+    "filtered_attributes": [],
+    "friendly_name": "Bathroom",
+    "homeassistant": {
+     "name": null
+    },
+    "optimistic": true,
+    "retain": true
+   },
+   "6": {
+    "friendly_name": "Living Room",
+    "optimistic": true
+   },
+   "7": {
+    "friendly_name": "All Lights",
+    "optimistic": true
+   },
+   "8": {
+    "friendly_name": "Lights minus Hallway",
+    "optimistic": false
+   }
+  },
+  "device_options": {
+   "transition": 0.4
+  }
+ }
+}

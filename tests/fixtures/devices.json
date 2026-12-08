@@ -1,0 +1,1415 @@
+[
+ {
+  "date_code": "20260817",
+  "definition": {
+   "description": "Hue P45 light bulb",
+   "exposes": [
+    {
+     "features": [
+      {
+       "access": 7,
+       "description": "On/off state of this light",
+       "label": "State",
+       "name": "state",
+       "property": "state",
+       "type": "binary",
+       "value_off": "OFF",
+       "value_on": "ON",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "access": 7,
+       "description": "Brightness of this light",
+       "label": "Brightness",
+       "name": "brightness",
+       "property": "brightness",
+       "type": "numeric",
+       "value_max": 254,
+       "value_min": 0
+      }
+     ],
+     "type": "light"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "label": "Power-on behavior",
+     "name": "power_on_behavior",
+     "property": "power_on_behavior",
+     "type": "enum",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "access": 3,
+     "label": "Effect",
+     "name": "effect",
+     "property": "effect",
+     "type": "enum",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "candle",
+      "sunset",
+      "sunrise",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant",
+      "none",
+      "finish_effect",
+      "stop_effect",
+      "stop_hue_effect"
+     ]
+    },
+    {
+     "access": 3,
+     "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+     "label": "Effect speed",
+     "name": "effect_speed",
+     "property": "effect_speed",
+     "type": "numeric",
+     "value_max": 1,
+     "value_min": 0,
+     "value_step": 0.01
+    },
+    {
+     "access": 2,
+     "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})",
+     "label": "Effect color",
+     "name": "effect_color",
+     "property": "effect_color",
+     "type": "text"
+    },
+    {
+     "access": 2,
+     "category": "config",
+     "description": "Initiate device identification",
+     "label": "Identify",
+     "name": "identify",
+     "property": "identify",
+     "type": "enum",
+     "values": [
+      "identify"
+     ]
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Link quality (signal strength)",
+     "label": "Linkquality",
+     "name": "linkquality",
+     "property": "linkquality",
+     "type": "numeric",
+     "unit": "lqi",
+     "value_max": 255,
+     "value_min": 0
+    }
+   ],
+   "model": "9290024406A",
+   "options": [
+    {
+     "access": 2,
+     "description": "Control this light using a Philips-specific protocol instead of standard Zigbee commands. When enabled, on/off, brightness, color, and color temperature are combined into single atomic commands. This is required to use the Effect color update mode. When disabled (default), standard Zigbee commands are used, which preserves the usual behavior, including simulating on/off transitions.",
+     "label": "Hue native control",
+     "name": "hue_native_control",
+     "property": "hue_native_control",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    },
+    {
+     "access": 2,
+     "description": "Controls what happens when color is changed while an effect is active (requires Hue native control). 'stop' (default): color change stops the effect (Hue app behavior). 'update': color change re-sends the effect with the new color.",
+     "label": "Effect color mode",
+     "name": "effect_color_mode",
+     "property": "effect_color_mode",
+     "type": "enum",
+     "values": [
+      "stop",
+      "update"
+     ]
+    },
+    {
+     "access": 2,
+     "description": "Controls the transition time (in seconds) of on/off, brightness, color temperature (if applicable) and color (if applicable) changes. Defaults to `0` (no transition).",
+     "label": "Transition",
+     "name": "transition",
+     "property": "transition",
+     "type": "numeric",
+     "value_min": 0,
+     "value_step": 0.1
+    },
+    {
+     "access": 2,
+     "description": "Sets the duration of the identification procedure in seconds (i.e., how long the device would flash).The value ranges from 1 to 30 seconds (default: 3).",
+     "label": "Identify timeout",
+     "name": "identify_timeout",
+     "property": "identify_timeout",
+     "type": "numeric",
+     "value_max": 30,
+     "value_min": 1
+    },
+    {
+     "access": 2,
+     "description": "State actions will also be published as 'action' when true (default false).",
+     "label": "State action",
+     "name": "state_action",
+     "property": "state_action",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    }
+   ],
+   "source": "native",
+   "supports_ota": true,
+   "vendor": "Philips",
+   "version": "0.0.0"
+  },
+  "disabled": false,
+  "endpoints": {
+   "11": {
+    "bindings": [],
+    "clusters": {
+     "input": [
+      "genBasic",
+      "genIdentify",
+      "genGroups",
+      "genScenes",
+      "genOnOff",
+      "genLevelCtrl",
+      "touchlink",
+      "manuSpecificPhilips2",
+      "64516"
+     ],
+     "output": [
+      "genOta"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": [
+     {
+      "id": 1,
+      "name": "Bright"
+     },
+     {
+      "id": 2,
+      "name": "Dimmed"
+     },
+     {
+      "id": 3,
+      "name": "Nightlight"
+     }
+    ]
+   },
+   "242": {
+    "bindings": [],
+    "clusters": {
+     "input": [],
+     "output": [
+      "greenPower"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": []
+   }
+  },
+  "friendly_name": "Toilet Light",
+  "ieee_address": "0x001788010db81885",
+  "interview_completed": true,
+  "interview_state": "SUCCESSFUL",
+  "interviewing": false,
+  "manufacturer": "Signify Netherlands B.V.",
+  "model_id": "LWU002",
+  "network_address": 35442,
+  "power_source": "Mains (single phase)",
+  "software_build_id": "1.163.5",
+  "supported": true,
+  "type": "Router"
+ },
+ {
+  "date_code": "20241008",
+  "definition": {
+   "description": "Hue white and color ambiance E26/E27/E14",
+   "exposes": [
+    {
+     "features": [
+      {
+       "access": 7,
+       "description": "On/off state of this light",
+       "label": "State",
+       "name": "state",
+       "property": "state",
+       "type": "binary",
+       "value_off": "OFF",
+       "value_on": "ON",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "access": 7,
+       "description": "Brightness of this light",
+       "label": "Brightness",
+       "name": "brightness",
+       "property": "brightness",
+       "type": "numeric",
+       "value_max": 254,
+       "value_min": 0
+      },
+      {
+       "access": 7,
+       "description": "Color temperature of this light",
+       "label": "Color temp",
+       "name": "color_temp",
+       "presets": [
+        {
+         "description": "Coolest temperature supported",
+         "name": "coolest",
+         "value": 153
+        },
+        {
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+         "name": "cool",
+         "value": 250
+        },
+        {
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+         "name": "neutral",
+         "value": 370
+        },
+        {
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+         "name": "warm",
+         "value": 454
+        },
+        {
+         "description": "Warmest temperature supported",
+         "name": "warmest",
+         "value": 500
+        }
+       ],
+       "property": "color_temp",
+       "type": "numeric",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 153
+      },
+      {
+       "access": 7,
+       "description": "Color temperature after cold power on of this light",
+       "label": "Color temp startup",
+       "name": "color_temp_startup",
+       "presets": [
+        {
+         "description": "Coolest temperature supported",
+         "name": "coolest",
+         "value": 153
+        },
+        {
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)",
+         "name": "cool",
+         "value": 250
+        },
+        {
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)",
+         "name": "neutral",
+         "value": 370
+        },
+        {
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)",
+         "name": "warm",
+         "value": 454
+        },
+        {
+         "description": "Warmest temperature supported",
+         "name": "warmest",
+         "value": 500
+        },
+        {
+         "description": "Restore previous color_temp on cold power on",
+         "name": "previous",
+         "value": 65535
+        }
+       ],
+       "property": "color_temp_startup",
+       "type": "numeric",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 153
+      },
+      {
+       "access": 7,
+       "description": "Color of this light in the CIE 1931 color space (x/y)",
+       "features": [
+        {
+         "access": 7,
+         "label": "X",
+         "name": "x",
+         "property": "x",
+         "type": "numeric"
+        },
+        {
+         "access": 7,
+         "label": "Y",
+         "name": "y",
+         "property": "y",
+         "type": "numeric"
+        }
+       ],
+       "label": "Color (X/Y)",
+       "name": "color_xy",
+       "property": "color",
+       "type": "composite"
+      },
+      {
+       "access": 7,
+       "description": "Color of this light expressed as hue/saturation",
+       "features": [
+        {
+         "access": 7,
+         "label": "Hue",
+         "name": "hue",
+         "property": "hue",
+         "type": "numeric"
+        },
+        {
+         "access": 7,
+         "label": "Saturation",
+         "name": "saturation",
+         "property": "saturation",
+         "type": "numeric"
+        }
+       ],
+       "label": "Color (HS)",
+       "name": "color_hs",
+       "property": "color",
+       "type": "composite"
+      }
+     ],
+     "type": "light"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "label": "Power-on behavior",
+     "name": "power_on_behavior",
+     "property": "power_on_behavior",
+     "type": "enum",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "access": 3,
+     "label": "Effect",
+     "name": "effect",
+     "property": "effect",
+     "type": "enum",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "candle",
+      "fireplace",
+      "colorloop",
+      "sunset",
+      "sunrise",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant",
+      "none",
+      "finish_effect",
+      "stop_effect",
+      "stop_hue_effect"
+     ]
+    },
+    {
+     "access": 3,
+     "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+     "label": "Effect speed",
+     "name": "effect_speed",
+     "property": "effect_speed",
+     "type": "numeric",
+     "value_max": 1,
+     "value_min": 0,
+     "value_step": 0.01
+    },
+    {
+     "access": 2,
+     "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})",
+     "label": "Effect color",
+     "name": "effect_color",
+     "property": "effect_color",
+     "type": "text"
+    },
+    {
+     "access": 2,
+     "category": "config",
+     "description": "Initiate device identification",
+     "label": "Identify",
+     "name": "identify",
+     "property": "identify",
+     "type": "enum",
+     "values": [
+      "identify"
+     ]
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Link quality (signal strength)",
+     "label": "Linkquality",
+     "name": "linkquality",
+     "property": "linkquality",
+     "type": "numeric",
+     "unit": "lqi",
+     "value_max": 255,
+     "value_min": 0
+    }
+   ],
+   "model": "9290012573A",
+   "options": [
+    {
+     "access": 2,
+     "description": "Control this light using a Philips-specific protocol instead of standard Zigbee commands. When enabled, on/off, brightness, color, and color temperature are combined into single atomic commands. This is required to use the Effect color update mode. When disabled (default), standard Zigbee commands are used, which preserves the usual behavior, including simulating on/off transitions.",
+     "label": "Hue native control",
+     "name": "hue_native_control",
+     "property": "hue_native_control",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    },
+    {
+     "access": 2,
+     "description": "Controls what happens when color is changed while an effect is active (requires Hue native control). 'stop' (default): color change stops the effect (Hue app behavior). 'update': color change re-sends the effect with the new color.",
+     "label": "Effect color mode",
+     "name": "effect_color_mode",
+     "property": "effect_color_mode",
+     "type": "enum",
+     "values": [
+      "stop",
+      "update"
+     ]
+    },
+    {
+     "access": 2,
+     "description": "Controls the transition time (in seconds) of on/off, brightness, color temperature (if applicable) and color (if applicable) changes. Defaults to `0` (no transition).",
+     "label": "Transition",
+     "name": "transition",
+     "property": "transition",
+     "type": "numeric",
+     "value_min": 0,
+     "value_step": 0.1
+    },
+    {
+     "access": 2,
+     "description": "Sets the duration of the identification procedure in seconds (i.e., how long the device would flash).The value ranges from 1 to 30 seconds (default: 3).",
+     "label": "Identify timeout",
+     "name": "identify_timeout",
+     "property": "identify_timeout",
+     "type": "numeric",
+     "value_max": 30,
+     "value_min": 1
+    },
+    {
+     "access": 2,
+     "description": "State actions will also be published as 'action' when true (default false).",
+     "label": "State action",
+     "name": "state_action",
+     "property": "state_action",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    },
+    {
+     "access": 2,
+     "description": "When enabled colors will be synced, e.g. if the light supports both color x/y and color temperature a conversion from color x/y to color temperature will be done when setting the x/y color (default true).",
+     "label": "Color sync",
+     "name": "color_sync",
+     "property": "color_sync",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    }
+   ],
+   "source": "native",
+   "supports_ota": true,
+   "vendor": "Philips",
+   "version": "0.0.0"
+  },
+  "disabled": false,
+  "endpoints": {
+   "11": {
+    "bindings": [],
+    "clusters": {
+     "input": [
+      "genBasic",
+      "genIdentify",
+      "genGroups",
+      "genScenes",
+      "genOnOff",
+      "genLevelCtrl",
+      "touchlink",
+      "manuSpecificPhilips2",
+      "64516",
+      "lightingColorCtrl",
+      "manuSpecificPhilips3"
+     ],
+     "output": [
+      "genOta"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": []
+   },
+   "242": {
+    "bindings": [],
+    "clusters": {
+     "input": [
+      "greenPower"
+     ],
+     "output": [
+      "greenPower"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": []
+   }
+  },
+  "friendly_name": "Dining Table 1",
+  "ieee_address": "0x0017880103a95772",
+  "interview_completed": true,
+  "interview_state": "SUCCESSFUL",
+  "interviewing": false,
+  "manufacturer": "Signify Netherlands B.V.",
+  "model_id": "LCT015",
+  "network_address": 33047,
+  "power_source": "Mains (single phase)",
+  "software_build_id": "1.116.8",
+  "supported": true,
+  "type": "Router"
+ },
+ {
+  "date_code": "20261012",
+  "definition": {
+   "description": "Zigbee thermostat panel",
+   "exposes": [
+    {
+     "features": [
+      {
+       "access": 7,
+       "description": "Temperature setpoint",
+       "label": "Occupied heating setpoint",
+       "name": "occupied_heating_setpoint",
+       "property": "occupied_heating_setpoint",
+       "type": "numeric",
+       "unit": "\u00b0C",
+       "value_max": 30,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "access": 5,
+       "description": "Current temperature measured on the device",
+       "label": "Local temperature",
+       "name": "local_temperature",
+       "property": "local_temperature",
+       "type": "numeric",
+       "unit": "\u00b0C"
+      },
+      {
+       "access": 7,
+       "description": "Offset to add/subtract to the local temperature",
+       "label": "Local temperature calibration",
+       "name": "local_temperature_calibration",
+       "property": "local_temperature_calibration",
+       "type": "numeric",
+       "unit": "\u00b0C",
+       "value_max": 10,
+       "value_min": -10,
+       "value_step": 0.2
+      },
+      {
+       "access": 7,
+       "description": "Mode of the thermostat",
+       "label": "System mode",
+       "name": "system_mode",
+       "property": "system_mode",
+       "type": "enum",
+       "values": [
+        "off",
+        "auto",
+        "heat"
+       ]
+      },
+      {
+       "access": 5,
+       "description": "The current running state",
+       "label": "Running state",
+       "name": "running_state",
+       "property": "running_state",
+       "type": "enum",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      }
+     ],
+     "type": "climate"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Enables/disables physical input on the device",
+     "label": "Child lock",
+     "name": "child_lock",
+     "property": "child_lock",
+     "type": "binary",
+     "value_off": "UNLOCK",
+     "value_on": "LOCK"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Automatically stops heating when the room temperature drops by more than 1.5\u00b0C within 5 minutes.",
+     "label": "Open window",
+     "name": "open_window",
+     "property": "open_window",
+     "type": "binary",
+     "value_off": "OFF",
+     "value_on": "ON"
+    },
+    {
+     "access": 1,
+     "description": "Indicates whether open window detection was triggered.",
+     "label": "Open window detected",
+     "name": "open_window_detected",
+     "property": "open_window_detected",
+     "type": "binary",
+     "value_off": false,
+     "value_on": true
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The minimum room temperature at which heating automatically turns on in Off mode to prevent pipes from freezing.",
+     "label": "Frost protection temperature",
+     "name": "frost_protection_temperature",
+     "property": "frost_protection_temperature",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": 15,
+     "value_min": 5,
+     "value_step": 0.5
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The schedule group currently used in Auto mode.",
+     "label": "Schedule active group",
+     "name": "schedule_active_group",
+     "property": "schedule_active_group",
+     "type": "enum",
+     "values": [
+      "1",
+      "2",
+      "3"
+     ]
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Select the schedule group to view or edit.",
+     "label": "Schedule group to edit",
+     "name": "schedule_group_to_edit",
+     "property": "schedule_group_to_edit",
+     "type": "enum",
+     "values": [
+      "1",
+      "2",
+      "3"
+     ]
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule sunday",
+     "name": "weekly_schedule_sunday",
+     "property": "weekly_schedule_sunday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule monday",
+     "name": "weekly_schedule_monday",
+     "property": "weekly_schedule_monday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule tuesday",
+     "name": "weekly_schedule_tuesday",
+     "property": "weekly_schedule_tuesday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule wednesday",
+     "name": "weekly_schedule_wednesday",
+     "property": "weekly_schedule_wednesday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule thursday",
+     "name": "weekly_schedule_thursday",
+     "property": "weekly_schedule_thursday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule friday",
+     "name": "weekly_schedule_friday",
+     "property": "weekly_schedule_friday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The preset heating schedule to use when the system mode is set to \"auto\". Up to 12 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature'. The first transition for each day must start at 00:00 and the valid temperature range is 5-30\u00b0C.",
+     "label": "Weekly schedule saturday",
+     "name": "weekly_schedule_saturday",
+     "property": "weekly_schedule_saturday",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "description": "Disabled exits temporary mode. Boost runs the heating at 30\u00b0C. Timer runs the heating at a custom temperature and duration.",
+     "label": "Temporary mode mode",
+     "name": "temporary_mode_mode",
+     "property": "temporary_mode_mode",
+     "type": "enum",
+     "values": [
+      "disabled",
+      "timer",
+      "boost"
+     ]
+    },
+    {
+     "access": 7,
+     "description": "Boost Mode: Runs for up to 180 minutes. Timer Mode: Runs at a custom temperature for up to 24 hours.",
+     "label": "Temporary mode duration",
+     "name": "temporary_mode_duration",
+     "property": "temporary_mode_duration",
+     "type": "numeric",
+     "unit": "minutes",
+     "value_max": 1440,
+     "value_min": 1,
+     "value_step": 1
+    },
+    {
+     "access": 7,
+     "description": "In timer mode, the temperature can be set to 5-30\u00b0C.",
+     "label": "Temporary mode target temperature",
+     "name": "temporary_mode_target_temperature",
+     "property": "temporary_mode_target_temperature",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": 30,
+     "value_min": 5,
+     "value_step": 0.5
+    },
+    {
+     "access": 7,
+     "description": "Select the temperature source used for control.local_temperature: Uses the built-in sensor.remote_temperature: Uses the external temperature sensor.remote_source_offline: The external sensor is offline, so the device automatically uses the built-in sensor.When the external sensor reconnects, the device reports 0x03 and switches back to the external temperature sensor.",
+     "label": "Temperature sensor",
+     "name": "temperature_sensor_select",
+     "property": "temperature_sensor_select",
+     "type": "enum",
+     "values": [
+      "local_temperature",
+      "remote_temperature",
+      "remote_source_offline"
+     ]
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "The value of an external temperature sensor. Note: synchronisation of this value with the external temperature sensor needs to happen outside of Zigbee2MQTT.",
+     "label": "External temperature",
+     "name": "external_temperature_input",
+     "property": "external_temperature_input",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": 99.9,
+     "value_min": 0,
+     "value_step": 0.1
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Heating starts when the room temperature falls below the target temperature plus this offset.",
+     "label": "Minimum heating start threshold",
+     "name": "hysteresis_low",
+     "property": "hysteresis_low",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": -0.2,
+     "value_min": -2.6,
+     "value_step": 0.2
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Heating stops when the room temperature rises above the target temperature plus this offset.",
+     "label": "Maximum heating stop threshold",
+     "name": "hysteresis_high",
+     "property": "hysteresis_high",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": 2.6,
+     "value_min": 0,
+     "value_step": 0.2
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Select how the 3 A relay operates. Normally open (NO): The output is powered during heating and unpowered when heating stops. Normally closed (NC): The output is unpowered during heating and powered when heating stops.",
+     "label": "Hydronic underfloor heating relay output",
+     "name": "hydronic_underfloor_heating_relay_output",
+     "property": "hydronic_underfloor_heating_relay_output",
+     "type": "enum",
+     "values": [
+      "normally_open_no",
+      "normally_closed_nc"
+     ]
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Select how the boiler dry-contact relay operates. Normally open (NO): The contact closes during heating and opens when heating stops. Normally closed (NC): The contact opens during heating and closes when heating stops.",
+     "label": "Boiler dry contact output",
+     "name": "boiler_dry_contact_output",
+     "property": "boiler_dry_contact_output",
+     "type": "enum",
+     "values": [
+      "normally_open_no",
+      "normally_closed_nc"
+     ]
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Current external NTC temperature or sensor status.",
+     "label": "NTC temperature",
+     "name": "ntc_temperature",
+     "property": "ntc_temperature",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Enable or disable NTC overheat protection.",
+     "label": "NTC overheat protection",
+     "name": "ntc_overheat_protection",
+     "property": "ntc_overheat_protection",
+     "type": "binary",
+     "value_off": "OFF",
+     "value_on": "ON"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Temperature threshold at which NTC overheat protection is triggered.",
+     "label": "NTC overheat protection temperature",
+     "name": "ntc_overheat_protection_temperature",
+     "property": "ntc_overheat_protection_temperature",
+     "type": "numeric",
+     "unit": "\u00b0C",
+     "value_max": 50,
+     "value_min": 20,
+     "value_step": 0.5
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Enable or disable radar presence detection.",
+     "label": "Radar detection",
+     "name": "radar_detection",
+     "property": "radar_detection",
+     "type": "binary",
+     "value_off": "disable",
+     "value_on": "enable"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Radar detection sensitivity.",
+     "label": "Radar sensitivity",
+     "name": "radar_sensitivity",
+     "property": "radar_sensitivity",
+     "type": "enum",
+     "values": [
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Do not wake the screen automatically when presence is detected during the configured period.",
+     "label": "Radar do not disturb",
+     "name": "radar_do_not_disturb",
+     "property": "radar_do_not_disturb",
+     "type": "binary",
+     "value_off": "disable",
+     "value_on": "enable"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "During the scheduled period, presence detection will not wake the screen automatically. Format: HH:mm-HH:mm, e.g. 00:00-06:00.",
+     "label": "Radar do not disturb period",
+     "name": "radar_do_not_disturb_period",
+     "property": "radar_do_not_disturb_period",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Screen brightness when the device is idle.",
+     "label": "Standby brightness",
+     "name": "standby_brightness",
+     "property": "standby_brightness",
+     "type": "numeric",
+     "value_max": 8,
+     "value_min": 0,
+     "value_step": 1
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Screen brightness when the device is active.",
+     "label": "Active brightness",
+     "name": "active_brightness",
+     "property": "active_brightness",
+     "type": "numeric",
+     "value_max": 8,
+     "value_min": 0,
+     "value_step": 1
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Reduce screen brightness during the scheduled period.",
+     "label": "Night mode",
+     "name": "night_mode",
+     "property": "night_mode",
+     "type": "binary",
+     "value_off": "disable",
+     "value_on": "enable"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Period during which night mode brightness is used. Format: HH:mm-HH:mm, e.g. 00:00-06:00.",
+     "label": "Night mode period",
+     "name": "night_mode_period",
+     "property": "night_mode_period",
+     "type": "text"
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Adjusts the screen brightness when the device is in standby during the scheduled period.",
+     "label": "Night brightness",
+     "name": "night_brightness",
+     "property": "night_brightness",
+     "type": "numeric",
+     "value_max": 8,
+     "value_min": 0,
+     "value_step": 1
+    },
+    {
+     "access": 7,
+     "category": "config",
+     "description": "Start or stop Bluetooth pairing broadcast.",
+     "label": "Bluetooth pairing",
+     "name": "bluetooth_pairing",
+     "property": "bluetooth_pairing",
+     "type": "binary",
+     "value_off": "stop",
+     "value_on": "start"
+    },
+    {
+     "access": 2,
+     "description": "Read TP-WGZBA temperature control history.",
+     "features": [
+      {
+       "access": 2,
+       "label": "Type",
+       "name": "type",
+       "property": "type",
+       "type": "enum",
+       "values": [
+        "day",
+        "month",
+        "half_year"
+       ]
+      },
+      {
+       "access": 2,
+       "features": [
+        {
+         "access": 2,
+         "description": "Start time in ISO format with timezone.",
+         "label": "Start",
+         "name": "start",
+         "property": "start",
+         "type": "text"
+        },
+        {
+         "access": 2,
+         "description": "End time in ISO format with timezone.",
+         "label": "End",
+         "name": "end",
+         "property": "end",
+         "type": "text"
+        }
+       ],
+       "label": "Time range",
+       "name": "time_range",
+       "property": "time_range",
+       "type": "composite"
+      }
+     ],
+     "label": "Read temperature control history",
+     "name": "read_temperature_control_history",
+     "property": "read_temperature_control_history",
+     "type": "composite"
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Last decoded TP-WGZBA temperature control history response.",
+     "homeassistant": {
+      "enabledByDefault": false
+     },
+     "label": "Temperature control history",
+     "name": "temperature_control_history",
+     "property": "temperature_control_history",
+     "type": "text"
+    },
+    {
+     "access": 2,
+     "category": "config",
+     "description": "Resetting the device will restore its factory settings and erase all device data. Please proceed with caution.",
+     "label": "Factory reset",
+     "name": "factory_reset",
+     "property": "factory_reset",
+     "type": "enum",
+     "values": [
+      "reset"
+     ]
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Link quality (signal strength)",
+     "label": "Linkquality",
+     "name": "linkquality",
+     "property": "linkquality",
+     "type": "numeric",
+     "unit": "lqi",
+     "value_max": 255,
+     "value_min": 0
+    }
+   ],
+   "model": "TP-WGZBA",
+   "options": [
+    {
+     "access": 2,
+     "description": "Controls the temperature unit of the thermostat (default celsius).",
+     "label": "Thermostat unit",
+     "name": "thermostat_unit",
+     "property": "thermostat_unit",
+     "type": "enum",
+     "values": [
+      "celsius",
+      "fahrenheit"
+     ]
+    }
+   ],
+   "source": "native",
+   "supports_ota": true,
+   "vendor": "SONOFF",
+   "version": "0.0.0"
+  },
+  "disabled": false,
+  "endpoints": {
+   "1": {
+    "bindings": [
+     {
+      "cluster": "hvacThermostat",
+      "target": {
+       "endpoint": 1,
+       "ieee_address": "0x00124b0030db9e22",
+       "type": "endpoint"
+      }
+     }
+    ],
+    "clusters": {
+     "input": [
+      "genBasic",
+      "genIdentify",
+      "genGroups",
+      "genScenes",
+      "hvacThermostat",
+      "customSonoffTpWgzba",
+      "haDiagnostic",
+      "manuSpecificAmazonWWAH"
+     ],
+     "output": [
+      "genIdentify",
+      "genTime",
+      "genOta"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": []
+   },
+   "242": {
+    "bindings": [],
+    "clusters": {
+     "input": [
+      "greenPower"
+     ],
+     "output": [
+      "greenPower"
+     ]
+    },
+    "configured_reportings": [],
+    "scenes": []
+   }
+  },
+  "friendly_name": "Living Room Heating",
+  "ieee_address": "0xa4c138251ab7ffff",
+  "interview_completed": true,
+  "interview_state": "SUCCESSFUL",
+  "interviewing": false,
+  "manufacturer": "SONOFF",
+  "model_id": "TP-WGZBA",
+  "network_address": 24243,
+  "power_source": "Mains (single phase)",
+  "software_build_id": "1.0.5",
+  "supported": true,
+  "type": "Router"
+ },
+ {
+  "date_code": "20251031",
+  "definition": {
+   "description": "Hue dimmer switch gen 2",
+   "exposes": [
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Remaining battery in %, can take up to 24 hours before reported",
+     "label": "Battery",
+     "name": "battery",
+     "property": "battery",
+     "type": "numeric",
+     "unit": "%",
+     "value_max": 100,
+     "value_min": 0
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Triggered action (e.g. a button click)",
+     "label": "Action",
+     "name": "action",
+     "property": "action",
+     "type": "enum",
+     "values": [
+      "on_press",
+      "on_hold",
+      "on_press_release",
+      "on_hold_release",
+      "off_press",
+      "off_hold",
+      "off_press_release",
+      "off_hold_release",
+      "up_press",
+      "up_hold",
+      "up_press_release",
+      "up_hold_release",
+      "down_press",
+      "down_hold",
+      "down_press_release",
+      "down_hold_release",
+      "recall_0",
+      "recall_1"
+     ]
+    },
+    {
+     "access": 1,
+     "category": "diagnostic",
+     "description": "Link quality (signal strength)",
+     "label": "Linkquality",
+     "name": "linkquality",
+     "property": "linkquality",
+     "type": "numeric",
+     "unit": "lqi",
+     "value_max": 255,
+     "value_min": 0
+    }
+   ],
+   "model": "929002398602",
+   "options": [
+    {
+     "access": 2,
+     "description": "Simulate a brightness value. If this device provides a brightness_move_up or brightness_move_down action it is possible to specify the update interval and delta. The action_brightness_delta indicates the delta for each interval.",
+     "features": [
+      {
+       "access": 2,
+       "description": "Delta per interval, 20 by default",
+       "label": "Delta",
+       "name": "delta",
+       "property": "delta",
+       "type": "numeric",
+       "value_min": 0
+      },
+      {
+       "access": 2,
+       "description": "Interval duration",
+       "label": "Interval",
+       "name": "interval",
+       "property": "interval",
+       "type": "numeric",
+       "unit": "ms",
+       "value_min": 0
+      }
+     ],
+     "label": "Simulated brightness",
+     "name": "simulated_brightness",
+     "property": "simulated_brightness",
+     "type": "composite"
+    }
+   ],
+   "source": "native",
+   "supports_ota": true,
+   "vendor": "Philips",
+   "version": "0.0.0"
+  },
+  "disabled": false,
+  "endpoints": {
+   "1": {
+    "bindings": [
+     {
+      "cluster": "genOnOff",
+      "target": {
+       "endpoint": 1,
+       "ieee_address": "0x00124b0030db9e22",
+       "type": "endpoint"
+      }
+     },
+     {
+      "cluster": "genLevelCtrl",
+      "target": {
+       "endpoint": 1,
+       "ieee_address": "0x00124b0030db9e22",
+       "type": "endpoint"
+      }
+     },
+     {
+      "cluster": "manuSpecificPhilips",
+      "target": {
+       "endpoint": 1,
+       "ieee_address": "0x00124b0030db9e22",
+       "type": "endpoint"
+      }
+     },
+     {
+      "cluster": "genPowerCfg",
+      "target": {
+       "endpoint": 1,
+       "ieee_address": "0x00124b0030db9e22",
+       "type": "endpoint"
+      }
+     }
+    ],
+    "clusters": {
+     "input": [
+      "genBasic",
+      "genPowerCfg",
+      "genIdentify",
+      "manuSpecificPhilips",
+      "touchlink"
+     ],
+     "output": [
+      "genOta",
+      "genBasic",
+      "genIdentify",
+      "genGroups",
+      "genOnOff",
+      "genLevelCtrl",
+      "genScenes",
+      "touchlink"
+     ]
+    },
+    "configured_reportings": [
+     {
+      "attribute": "batteryPercentageRemaining",
+      "cluster": "genPowerCfg",
+      "maximum_report_interval": 65000,
+      "minimum_report_interval": 3600,
+      "reportable_change": 0
+     }
+    ],
+    "scenes": []
+   }
+  },
+  "friendly_name": "Storage Dimmer",
+  "ieee_address": "0x001788010d2a5d00",
+  "interview_completed": true,
+  "interview_state": "SUCCESSFUL",
+  "interviewing": false,
+  "manufacturer": "Signify Netherlands B.V.",
+  "model_id": "RWL022",
+  "network_address": 10360,
+  "power_source": "Battery",
+  "software_build_id": "2.85.1",
+  "supported": true,
+  "type": "EndDevice"
+ }
+]
