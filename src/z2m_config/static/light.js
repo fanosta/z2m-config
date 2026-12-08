@@ -215,9 +215,13 @@ function presetPicker() {
     } }),
   el("label", { class: "form-check-label small text-nowrap", for: "preset-show-all" }, "Show all"));
 
-  return el("div", {}, el("div", { class: "d-flex align-items-center gap-2 mb-2" }, category, search, showAll),
-    list);
+  return el("div", {}, hasFilters() && el("div", { class: "d-flex align-items-center gap-2 mb-2" },
+    category, search, showAll), list);
 }
+
+// Brightness-only lights get just the few Defaults: no category select and search box,
+// and the category and search chosen for other lights are not applied.
+const hasFilters = () => bestCapability() !== "brightness";
 
 // Category sections of the preset list: {section, heading, presets}.
 let sections = [];
@@ -275,14 +279,16 @@ function filterSoon(list) {
 // term (in name or category). While searching, the best matches come first within a section
 // and the sections with the best match first (CSS order; equal scores keep the list order).
 function applyFilter(list) {
-  const terms = form.search.toLowerCase().split(/\s+/).filter(Boolean);
+  const filters = hasFilters();
+  const terms = filters ? form.search.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  const chosen = filters ? form.category : "";
   let shown = 0;
   for (const { section, heading, presets: ps } of sections) {
     let visible = 0;
     let best = 0;
     for (const p of ps) {
       const { button, text } = presetTile(p);
-      let score = !offeredPreset(p) || (form.category && p.categoryId !== form.category) ? null : 0;
+      let score = !offeredPreset(p) || (chosen && p.categoryId !== chosen) ? null : 0;
       for (const term of terms) {
         if (score === null) break;
         const s = fuzzyScore(term, text);
@@ -300,7 +306,7 @@ function applyFilter(list) {
     }
     section.hidden = visible === 0;
     section.style.order = best ? String(-best) : "";
-    heading.hidden = Boolean(form.category); // one category: the select names it
+    heading.hidden = Boolean(chosen); // one category: the select names it
     shown += visible;
   }
   list.lastElementChild.hidden = shown > 0; // "No presets match."
