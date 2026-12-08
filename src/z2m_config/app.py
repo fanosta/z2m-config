@@ -222,11 +222,13 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None,
 
     @app.get("/api/scene-presets")
     async def scene_presets_data(refresh: bool = False) -> dict[str, Any]:
-        data = (await load_presets(refresh)).model_dump(by_alias=True)
+        presets = await load_presets(refresh)
+        data = presets.model_dump(by_alias=True)
         assert scene_presets is not None  # load_presets raises 404 otherwise
-        for p in data["presets"]:
+        for p, preset in zip(data["presets"], presets.presets, strict=True):
             # the browser loads the images from Home Assistant directly
             p["imgUrl"] = pre.image_url(scene_presets.url, p["img"]) if p["img"] else None
+            p["suits"] = pre.suits(preset, presets)  # light capabilities, for the preset filter
         return data
 
     @app.get("/api/light/{name:path}")

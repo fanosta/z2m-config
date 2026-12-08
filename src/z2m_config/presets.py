@@ -46,6 +46,19 @@ class PresetData(_Model):
         return next((p for p in self.presets if p.id == preset_id), None)
 
 
+# Preset categories offered for lights without colour (``devices.Capability``); colour
+# lights get every preset. Brightness-only lights only use ``bri``: the Defaults (the
+# Hue app's white settings) differ in it. Colour-temperature lights also get Daily,
+# whose palettes are mostly whites.
+CATEGORIES_FOR = {"color_temp": ("Defaults", "Daily"), "brightness": ("Defaults",)}
+
+
+def suits(preset: Preset, data: PresetData) -> list[str]:
+    """Light capabilities the preset is offered for (see ``CATEGORIES_FOR``)."""
+    category = next((c.name for c in data.categories if c.id == preset.category_id), None)
+    return ["color", *(cap for cap, names in CATEGORIES_FOR.items() if category in names)]
+
+
 def image_url(presets_url: str, img: str) -> str:
     """URL of a preset image: the integration serves custom and stock images
     at ``/assets/scene_presets/<img>``, next to the presets JSON."""

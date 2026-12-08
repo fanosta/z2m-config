@@ -102,6 +102,12 @@ The presets come from the Home Assistant integration [hass-scene_presets](https:
 - colour-temperature-only lights get the closest colour temperature on the Planckian locus, within their range
 - dimmable-only lights get brightness only
 
+The presets offered depend on the most capable light of the light or group (by category, see `CATEGORIES_FOR` in `presets.py`):
+
+- colour: all presets
+- colour temperature: Defaults and Daily (mostly whites); **Show all** shows the rest too
+- brightness only: Defaults (they differ in brightness)
+
 A scene ID that is already in use is replaced. Scene IDs go from 1 to 255.
 
 Saving works like zigbee2mqtt's frontend, so the bulbs choose the scene's transition themselves (`scene_add` would store 0 s unless given one):

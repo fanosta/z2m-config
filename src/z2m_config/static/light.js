@@ -12,7 +12,7 @@ let data = null; // GET /api/light/<name>
 let error = null;
 let presets = null; // GET /api/scene-presets
 let presetError = null;
-const form = { preset: null, scene: null, name: "", brightness: null, category: "", search: "" };
+const form = { preset: null, scene: null, name: "", brightness: null, category: "", search: "", showAll: false };
 
 // Renders after async work (server replies, live events, timers) use view.request():
 // view.now() would replace the page while the user types or is mid-click.
@@ -170,9 +170,13 @@ function presetPicker() {
   if (presetError) return el("div", { class: "text-danger small" }, presetError);
   if (!presets) return el("div", { class: "text-body-secondary small" }, "Loading presets…");
 
+  // only the categories with presets offered for these lights
+  const offered = new Set(presets.presets.filter(offeredPreset).map((p) => p.categoryId));
+  if (!offered.has(form.category)) form.category = "";
   const category = el("select", { class: "form-select form-select-sm w-auto" },
     el("option", { value: "" }, "All categories"),
-    presets.categories.map((c) => el("option", { value: c.id, selected: c.id === form.category }, c.name)));
+    presets.categories.filter((c) => offered.has(c.id))
+      .map((c) => el("option", { value: c.id, selected: c.id === form.category }, c.name)));
   category.addEventListener("change", () => {
     form.category = category.value;
     filterSoon(grid);
@@ -190,7 +194,32 @@ function presetPicker() {
     filterSoon(grid);
   });
 
-  return el("div", {}, el("div", { class: "d-flex gap-2 mb-2" }, category, search), grid);
+  // colour-temperature lights: offer the other presets on request
+  const showAll = bestCapability() === "color_temp" && el("div", { class: "form-check form-switch mb-0 ms-1",
+    title: "Also show presets made for colour lights" },
+  el("input", { class: "form-check-input", type: "checkbox", role: "switch", id: "preset-show-all",
+    checked: form.showAll, onchange: (e) => {
+      form.showAll = e.currentTarget.checked;
+      view.now(); // the category list changes too
+    } }),
+  el("label", { class: "form-check-label small text-nowrap", for: "preset-show-all" }, "Show all"));
+
+  return el("div", {}, el("div", { class: "d-flex align-items-center gap-2 mb-2" }, category, search, showAll),
+    grid);
+}
+
+// Most capable light of the light or group: it decides which presets are offered.
+const CAPABILITIES = ["brightness", "color_temp", "color"]; // least to most capable
+
+function bestCapability() {
+  const ranks = data.members.map((m) => CAPABILITIES.indexOf(m.capability));
+  return CAPABILITIES[Math.max(...ranks, -1)] ?? "color";
+}
+
+// Presets for lights without colour: see CATEGORIES_FOR in presets.py ("suits").
+function offeredPreset(p) {
+  const best = bestCapability();
+  return p.suits.includes(best) || (best === "color_temp" && form.showAll);
 }
 
 // Tile of a preset, built once per preset object (a new preset list gets new tiles).
@@ -228,14 +257,14 @@ function filterSoon(grid) {
   });
 }
 
-// Show the presets of the chosen category matching every search term (in name or
-// category), best match first (CSS order; equal scores keep the list order).
+// Show the presets offered for these lights, of the chosen category, matching every search
+// term (in name or category), best match first (CSS order; equal scores keep the list order).
 function applyFilter(grid) {
   const terms = form.search.toLowerCase().split(/\s+/).filter(Boolean);
   let shown = 0;
   for (const p of presets.presets) {
     const { button, text } = presetTile(p);
-    let score = form.category && p.categoryId !== form.category ? null : 0;
+    let score = !offeredPreset(p) || (form.category && p.categoryId !== form.category) ? null : 0;
     for (const term of terms) {
       if (score === null) break;
       const s = fuzzyScore(term, text);

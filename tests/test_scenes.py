@@ -227,8 +227,19 @@ def test_scene_presets_endpoint(monkeypatch):
     body = c.get("/api/scene-presets").json()
     assert body["presets"][0]["categoryId"] == "c"
     assert body["presets"][0]["imgUrl"] == "https://ha.example/x.jpeg"  # next to the JSON
+    assert body["presets"][0]["suits"] == ["color", "color_temp", "brightness"]  # a Default
     c, _ = client(monkeypatch, presets_url=None)
     assert c.get("/api/scene-presets").status_code == 404
+
+
+def test_preset_suits_by_category():
+    data = PresetData.model_validate({
+        "categories": [{"id": c, "name": n} for c, n in [("d", "Defaults"), ("y", "Daily"), ("p", "Party vibes")]],
+        "presets": [{"id": c, "categoryId": c, "name": c, "lights": [{"x": 0.3, "y": 0.3}]} for c in "dyp"],
+    })
+    from z2m_config import presets
+    assert [presets.suits(p, data) for p in data.presets] == [
+        ["color", "color_temp", "brightness"], ["color", "color_temp"], ["color"]]
 
 
 def test_scene_recall(monkeypatch):
