@@ -115,13 +115,29 @@
   border-radius: 1rem; /* gradient set inline from the temperature stops */
 }
 
-/* Scene preset picker on the light page. */
+/* Scene preset picker on the light page: a scrolling list of category sections
+   (flex, so `order` can sort them), each with a sticky heading and a tile grid. */
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.preset-category {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 0 .25rem;
+  padding: .25rem 0;
+  background: var(--bs-card-bg, var(--bs-body-bg));
+  font-size: .875rem;
+  font-weight: 600;
+}
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   gap: .5rem;
-  max-height: 22rem;
-  overflow-y: auto;
 }
 .preset-tile { min-width: 0; }
 .preset-img {

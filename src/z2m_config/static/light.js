@@ -179,19 +179,30 @@ function presetPicker() {
       .map((c) => el("option", { value: c.id, selected: c.id === form.category }, c.name)));
   category.addEventListener("change", () => {
     form.category = category.value;
-    filterSoon(grid);
+    filterSoon(list);
   });
 
-  // The tiles are reused (see presetTile); filtering only hides and reorders them, so
-  // typing neither re-creates the images nor takes the focus from the search box.
+  // One section per category, in the integration's order. The tiles are reused (see
+  // presetTile); filtering only hides and reorders tiles and sections, so typing neither
+  // re-creates the images nor takes the focus from the search box.
+  const byCategory = Map.groupBy(presets.presets, (p) => p.categoryId);
+  const names = new Map(presets.categories.map((c) => [c.id, c.name]));
+  const order = [...presets.categories.map((c) => c.id).filter((id) => byCategory.has(id)),
+    ...[...byCategory.keys()].filter((id) => !names.has(id))]; // unknown category last
+  sections = order.map((id) => {
+    const heading = el("h3", { class: "preset-category" }, names.get(id) ?? "Other");
+    const section = el("section", {}, heading,
+      el("div", { class: "preset-grid" }, byCategory.get(id).map((p) => presetTile(p).button)));
+    return { section, heading, presets: byCategory.get(id) };
+  });
   const empty = el("div", { class: "small text-body-secondary", hidden: true }, "No presets match.");
-  const grid = el("div", { class: "preset-grid" }, presets.presets.map((p) => presetTile(p).button), empty);
-  applyFilter(grid);
+  const list = el("div", { class: "preset-list" }, sections.map((s) => s.section), empty);
+  applyFilter(list);
   const search = el("input", { class: "form-control form-control-sm preset-search", type: "search", value: form.search,
     placeholder: "Search presets…", "aria-label": "Search presets", style: "max-width: 16rem" });
   search.addEventListener("input", () => {
     form.search = search.value;
-    filterSoon(grid);
+    filterSoon(list);
   });
 
   // colour-temperature lights: offer the other presets on request
@@ -205,8 +216,11 @@ function presetPicker() {
   el("label", { class: "form-check-label small text-nowrap", for: "preset-show-all" }, "Show all"));
 
   return el("div", {}, el("div", { class: "d-flex align-items-center gap-2 mb-2" }, category, search, showAll),
-    grid);
+    list);
 }
+
+// Category sections of the preset list: {section, heading, presets}.
+let sections = [];
 
 // Most capable light of the light or group: it decides which presets are offered.
 const CAPABILITIES = ["brightness", "color_temp", "color"]; // least to most capable
@@ -249,35 +263,47 @@ function presetTile(p) {
 // Filter at most once per frame, so the search box shows each keystroke right away.
 let filterFrame = 0;
 
-function filterSoon(grid) {
+function filterSoon(list) {
   cancelAnimationFrame(filterFrame);
   filterFrame = requestAnimationFrame(() => {
-    applyFilter(grid);
-    grid.scrollTo(0, 0);
+    applyFilter(list);
+    list.scrollTo(0, 0);
   });
 }
 
 // Show the presets offered for these lights, of the chosen category, matching every search
-// term (in name or category), best match first (CSS order; equal scores keep the list order).
-function applyFilter(grid) {
+// term (in name or category). While searching, the best matches come first within a section
+// and the sections with the best match first (CSS order; equal scores keep the list order).
+function applyFilter(list) {
   const terms = form.search.toLowerCase().split(/\s+/).filter(Boolean);
   let shown = 0;
-  for (const p of presets.presets) {
-    const { button, text } = presetTile(p);
-    let score = !offeredPreset(p) || (form.category && p.categoryId !== form.category) ? null : 0;
-    for (const term of terms) {
-      if (score === null) break;
-      const s = fuzzyScore(term, text);
-      score = s === null ? null : score + s;
+  for (const { section, heading, presets: ps } of sections) {
+    let visible = 0;
+    let best = 0;
+    for (const p of ps) {
+      const { button, text } = presetTile(p);
+      let score = !offeredPreset(p) || (form.category && p.categoryId !== form.category) ? null : 0;
+      for (const term of terms) {
+        if (score === null) break;
+        const s = fuzzyScore(term, text);
+        score = s === null ? null : score + s;
+      }
+      button.hidden = score === null;
+      button.style.order = score ? String(-score) : "";
+      const selected = p.id === form.preset;
+      button.classList.toggle("btn-primary", selected);
+      button.classList.toggle("btn-outline-secondary", !selected);
+      if (score !== null) {
+        visible++;
+        best = Math.max(best, score);
+      }
     }
-    button.hidden = score === null;
-    button.style.order = score ? String(-score) : "";
-    const selected = p.id === form.preset;
-    button.classList.toggle("btn-primary", selected);
-    button.classList.toggle("btn-outline-secondary", !selected);
-    if (score !== null) shown++;
+    section.hidden = visible === 0;
+    section.style.order = best ? String(-best) : "";
+    heading.hidden = Boolean(form.category); // one category: the select names it
+    shown += visible;
   }
-  grid.lastElementChild.hidden = shown > 0; // "No presets match."
+  list.lastElementChild.hidden = shown > 0; // "No presets match."
 }
 
 // Fuzzy match of one search term: its characters appear in `text` in order. Consecutive
@@ -359,8 +385,8 @@ function render() {
   }
   if (!data) return;
   const kind = data.kind === "group" ? `Group · ${data.members.length} lights` : "Light";
-  // Re-rendering replaces the preset grid; keep its scroll position (e.g. after a preset click).
-  const gridScroll = root.querySelector(".preset-grid")?.scrollTop ?? 0;
+  // Re-rendering replaces the preset list; keep its scroll position (e.g. after a preset click).
+  const gridScroll = root.querySelector(".preset-list")?.scrollTop ?? 0;
   root.replaceChildren(
     el("div", { class: "d-flex align-items-baseline gap-3 mb-3" },
       pageLink("/lights", "← Lights"),
@@ -375,7 +401,7 @@ function render() {
       el("div", { class: "card-header" }, el("h2", { class: "h6 mb-0" }, "Scenes ",
         el("span", { class: "badge text-bg-secondary" }, data.scenes.length))),
       sceneTable()));
-  const grid = root.querySelector(".preset-grid");
+  const grid = root.querySelector(".preset-list");
   if (grid) grid.scrollTop = gridScroll;
 }
 
