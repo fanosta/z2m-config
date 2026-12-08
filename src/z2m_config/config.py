@@ -8,7 +8,7 @@ from typing import Self
 import yaml
 from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_validator
 
-DEFAULT_PATH = Path("~/.config/z2m-extra/config.yaml").expanduser()
+DEFAULT_PATH = Path("~/.config/z2m-config/config.yaml").expanduser()
 
 
 class Model(BaseModel):

@@ -195,7 +195,7 @@ function showPage(path) {
 
 for (const link of pageLinks) {
   link.addEventListener("shown.bs.tab", () => {
-    document.title = `${link.textContent} · z2m extra`;
+    document.title = `${link.textContent} · z2m config`;
     const path = link.getAttribute("href");
     if (location.pathname !== path) history.pushState(null, "", path);
   });

@@ -2,7 +2,7 @@ import asyncio
 import json
 from typing import Any
 
-from z2m_extra import z2m
+from z2m_config import z2m
 
 NAME = "Heating"
 IEEE = "0x01"

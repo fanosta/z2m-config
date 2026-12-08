@@ -1,7 +1,7 @@
 import pytest
 
-from z2m_extra import schedule
-from z2m_extra.schedule import ScheduleError
+from z2m_config import schedule
+from z2m_config.schedule import ScheduleError
 
 
 def test_parse_sorts_and_formats():

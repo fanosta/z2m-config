@@ -6,8 +6,8 @@ from authlib.integrations.starlette_client import StarletteOAuth2App
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 
-from z2m_extra.app import create_app
-from z2m_extra.config import Oidc
+from z2m_config.app import create_app
+from z2m_config.config import Oidc
 
 OIDC = Oidc(issuer="https://id.example.com", client_id="abc", client_secret="xyz",
             public_url="http://testserver")

@@ -263,7 +263,7 @@ class Z2M:
                              timeout: float = CONFIRM_TIMEOUT) -> Result:
         """Send ``bridge/request/<path>`` and wait for the matching response."""
         assert self._loop is not None
-        txn = f"z2m-extra-{next(self._txn)}"
+        txn = f"z2m-config-{next(self._txn)}"
         fut: asyncio.Future[dict[str, Any]] = self._loop.create_future()
         self._responses[txn] = fut
         try:

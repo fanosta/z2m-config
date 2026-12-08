@@ -1,4 +1,4 @@
-# z2m-extra
+# z2m-config
 
 Small local web UI for long-term [zigbee2mqtt](https://www.zigbee2mqtt.io/) settings: the kind you set once and forget, not day-to-day on/off.
 
@@ -25,12 +25,12 @@ Edits are staged first. **Apply** publishes them and reports a result for each c
 ## Run
 
 ```sh
-uv run z2m-extra            # http://127.0.0.1:8000
-uv run z2m-extra --dry-run  # read from devices, only log writes
-uv run z2m-extra --config path/to/config.yaml
+uv run z2m-config            # http://127.0.0.1:8000
+uv run z2m-config --dry-run  # read from devices, only log writes
+uv run z2m-config --config path/to/config.yaml
 ```
 
-Settings come from a YAML file. The default is `~/.config/z2m-extra/config.yaml`. All sections are optional. If `oidc` is present, every key in it except `session_secret` is required. Unknown keys are an error.
+Settings come from a YAML file. The default is `~/.config/z2m-config/config.yaml`. All sections are optional. If `oidc` is present, every key in it except `session_secret` is required. Unknown keys are an error.
 
 ```yaml
 host: 127.0.0.1             # listen address
@@ -40,7 +40,7 @@ base_topic: zigbee2mqtt
 mqtt:
   host: mqtt.example.com
   port: 8883                # default: 8883 with tls, 1883 without
-  username: z2m-extra
+  username: z2m-config
   password: "..."
   tls: true
   cafile: /etc/ssl/certs/my-ca.pem   # optional; system CAs otherwise
@@ -59,12 +59,12 @@ The file holds passwords. Make it readable only by the user that runs the server
 
 1. In Pocket ID, add an OIDC client.
 2. Set its callback URL to `<public_url>/auth/callback`, e.g. `https://z2m.example.com/auth/callback`.
-3. Restrict access with the client's allowed user groups. z2m-extra lets in every user that Pocket ID authenticates.
+3. Restrict access with the client's allowed user groups. z2m-config lets in every user that Pocket ID authenticates.
 4. Copy the client ID and secret into the `oidc` section.
 
 Any OIDC provider with discovery (`<issuer>/.well-known/openid-configuration`) should work the same way.
 
-Without a session, API requests get `401` and every other request redirects to the login. Sessions last 7 days, in a signed cookie (`SameSite=Lax`; `Secure` when `public_url` is https). **Log out** only ends the z2m-extra session; the Pocket ID session stays.
+Without a session, API requests get `401` and every other request redirects to the login. Sessions last 7 days, in a signed cookie (`SameSite=Lax`; `Secure` when `public_url` is https). **Log out** only ends the z2m-config session; the Pocket ID session stays.
 
 Run it behind a reverse proxy that terminates TLS, and keep `host` on 127.0.0.1.
 
@@ -104,10 +104,10 @@ Thermostat schedule groups work like this:
 uv run pytest
 ```
 
-- `src/z2m_extra/z2m.py`: MQTT bridge. It runs the paho thread, hands messages to asyncio, and holds the caches and the request/response matching.
-- `src/z2m_extra/devices.py`: device discovery, view models, and change validation and batching.
-- `src/z2m_extra/schedule.py`: parsing and validating schedule strings.
-- `src/z2m_extra/app.py`: FastAPI routes and server-sent events.
-- `src/z2m_extra/auth.py`: OIDC login, session cookie and the login-required middleware.
-- `src/z2m_extra/config.py`: the YAML config file.
-- `src/z2m_extra/static/`: Bootstrap 5.3 frontend in vanilla JS ES modules, with no build step.
+- `src/z2m_config/z2m.py`: MQTT bridge. It runs the paho thread, hands messages to asyncio, and holds the caches and the request/response matching.
+- `src/z2m_config/devices.py`: device discovery, view models, and change validation and batching.
+- `src/z2m_config/schedule.py`: parsing and validating schedule strings.
+- `src/z2m_config/app.py`: FastAPI routes and server-sent events.
+- `src/z2m_config/auth.py`: OIDC login, session cookie and the login-required middleware.
+- `src/z2m_config/config.py`: the YAML config file.
+- `src/z2m_config/static/`: Bootstrap 5.3 frontend in vanilla JS ES modules, with no build step.

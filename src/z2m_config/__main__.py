@@ -1,4 +1,4 @@
-"""Run the z2m-extra web server."""
+"""Run the z2m-config web server."""
 
 from __future__ import annotations
 

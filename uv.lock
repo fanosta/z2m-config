@@ -649,7 +649,7 @@ wheels = [
 ]
 
 [[package]]
-name = "z2m-extra"
+name = "z2m-config"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

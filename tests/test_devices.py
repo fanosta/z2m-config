@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from z2m_extra import devices as dev
+from z2m_config import devices as dev
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DEVICES = json.loads((FIXTURES / "devices.json").read_text())

@@ -11,4 +11,4 @@ FROM python:3.15-slim-trixie
 COPY --from=builder /app/.venv /app/.venv
 USER 65534
 EXPOSE 8000
-ENTRYPOINT ["/app/.venv/bin/z2m-extra", "--config", "/etc/z2m-config/config.yaml"]
+ENTRYPOINT ["/app/.venv/bin/z2m-config", "--config", "/etc/z2m-config/config.yaml"]

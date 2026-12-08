@@ -95,7 +95,7 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
             task.cancel()
             z2m.stop()
 
-    app = FastAPI(title="z2m-extra", lifespan=lifespan)
+    app = FastAPI(title="z2m-config", lifespan=lifespan)
     if oidc is not None:
         auth.install(app, oidc)
 

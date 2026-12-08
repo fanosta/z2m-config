@@ -1,5 +1,5 @@
 [project]
-name = "z2m-extra"
+name = "z2m-config"
 version = "0.1.0"
 description = "Web UI for long-term zigbee2mqtt settings (Hue power-on behaviour, options, thermostat schedules)"
 readme = "README.md"
@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
-z2m-extra = "z2m_extra.__main__:main"
+z2m-config = "z2m_config.__main__:main"
 
 [dependency-groups]
 dev = ["pytest>=9.2"]

@@ -21,7 +21,7 @@ from .config import Oidc
 
 log = logging.getLogger(__name__)
 
-SESSION_COOKIE = "z2m_extra_session"
+SESSION_COOKIE = "z2m_config_session"
 SESSION_MAX_AGE = 7 * 24 * 3600  # seconds
 PUBLIC_PREFIX = "/auth/"  # reachable without login
 
@@ -107,7 +107,7 @@ def install(app: FastAPI, cfg: Oidc) -> None:
         # Only ends this app's session. Redirecting to "/" would log in again
         # right away through the identity provider's own session.
         request.session.clear()
-        return HTMLResponse('<!doctype html><title>Logged out · z2m extra</title>'
+        return HTMLResponse('<!doctype html><title>Logged out · z2m config</title>'
                             '<p>Logged out. <a href="/auth/login">Log in again</a></p>')
 
     app.include_router(router)

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from z2m_extra import config
+from z2m_config import config
 
 EXAMPLE = """
 host: 127.0.0.1
@@ -11,7 +11,7 @@ port: 8000
 base_topic: zigbee2mqtt
 mqtt:
   host: mqtt.example.com
-  username: z2m-extra
+  username: z2m-config
   password: hunter2
   tls: true
   cafile: /etc/ssl/ca.pem
