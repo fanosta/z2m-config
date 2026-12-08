@@ -78,3 +78,89 @@ def test_response_for_other_group_ignored():
         assert fut.result() == 0
 
     asyncio.run(main())
+
+
+# --- schedule reads ------------------------------------------------------------------------
+
+DAY_BITS = {"sunday": 0x01, "monday": 0x02, "tuesday": 0x04, "wednesday": 0x08,
+            "thursday": 0x10, "friday": 0x20, "saturday": 0x40}
+
+
+class ReadClient:
+    """Mimics a TP-WGZBA schedule group read: selection echo, then per day a log line and a state."""
+
+    def __init__(self, bridge: z2m.Z2M, days: list[str], log: bool = True, gap: float = 0.01) -> None:
+        self.bridge, self.days, self.log, self.gap = bridge, days, log, gap
+
+    def publish(self, _topic: str, body: str, qos: int = 0) -> None:
+        group = json.loads(body)["schedule_group_to_edit"]
+        asyncio.get_running_loop().create_task(self.answer(group))
+
+    async def answer(self, group: str) -> None:
+        state = {"schedule_group_to_edit": group, **{f"weekly_schedule_{d}": "stale" for d in DAY_BITS}}
+        self.bridge._handle(f"zigbee2mqtt/{NAME}", json.dumps(state).encode())
+        for day in self.days:
+            await asyncio.sleep(self.gap)
+            if self.log:
+                log = {"level": "info", "message": "zhc:sonoff: TP-WGZBA parsed scheduleGroup read response "
+                       f"group={group} dayofweek=0x{DAY_BITS[day]:02x} mode=0x01 transitions=[]"}
+                self.bridge._handle("zigbee2mqtt/bridge/logging", json.dumps(log).encode())
+            state[f"weekly_schedule_{day}"] = MON
+            self.bridge._handle(f"zigbee2mqtt/{NAME}", json.dumps(state).encode())
+
+
+def read(days: list[str], **client_args):
+    async def main():
+        bridge: Any = z2m.Z2M()
+        loop = bridge._loop = asyncio.get_running_loop()
+        bridge._client = ReadClient(bridge, days, **client_args)
+        start = loop.time()
+        ok = await bridge.load_schedule_group(IEEE, NAME, "2")
+        return ok, loop.time() - start, bridge.schedules[IEEE].get("2")
+
+    return asyncio.run(main())
+
+
+def test_read_ends_with_the_seventh_day(monkeypatch):
+    monkeypatch.setattr(z2m, "SCHEDULE_IDLE", 5)  # must not be waited for
+    ok, elapsed, schedule = read(list(DAY_BITS))
+    assert ok and elapsed < 1
+    assert schedule == {d: MON for d in DAY_BITS}
+
+
+def test_read_missing_a_day_fails(monkeypatch):
+    monkeypatch.setattr(z2m, "SCHEDULE_IDLE", 0.1)
+    ok, _, schedule = read(list(DAY_BITS)[:-1])
+    assert not ok and schedule is None
+
+
+def test_read_without_log_lines_ends_when_quiet(monkeypatch):
+    monkeypatch.setattr(z2m, "SCHEDULE_IDLE", 0.1)
+    ok, elapsed, schedule = read(list(DAY_BITS), log=False)
+    assert ok and elapsed >= 0.1
+    assert schedule == {d: MON for d in DAY_BITS}
+
+
+def test_read_response_ignored_when_two_thermostats_read_the_group():
+    bridge = z2m.Z2M()
+    a = bridge._captures["A"] = z2m._Capture("2")
+    b = bridge._captures["B"] = z2m._Capture("2")
+    bridge._handle_log({"level": "info", "message": "TP-WGZBA parsed scheduleGroup read response group=2 dayofweek=0x01"})
+    assert a.days == b.days == 0
+
+
+# --- event streams -------------------------------------------------------------------------
+
+def test_close_subscribers_ends_streams_even_when_full():
+    async def main():
+        bridge: Any = z2m.Z2M()
+        bridge._loop = asyncio.get_running_loop()
+        q = bridge.subscribe()
+        for _ in range(q.maxsize):
+            bridge._notify({"type": "state"})
+        bridge.close_subscribers()  # scheduled on the loop, like from a signal handler
+        await asyncio.sleep(0)
+        events = [q.get_nowait() for _ in range(q.qsize())]
+        assert len(events) == q.maxsize and events[-1] is None
+
+    asyncio.run(main())

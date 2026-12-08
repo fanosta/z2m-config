@@ -26,9 +26,16 @@ log = logging.getLogger(__name__)
 
 CONFIRM_TIMEOUT = 10.0
 # The TP-WGZBA answers a schedule group read with one message per day, about
-# 0.5 s apart. The read is complete once the device has been quiet this long.
+# 0.5 s apart. zigbee2mqtt logs each answer (log_level info) before it publishes
+# the state; the read is complete with the state after the seventh day. Without
+# those log lines, it is complete once the device has been quiet SCHEDULE_IDLE.
 SCHEDULE_IDLE = 1.5
 SCHEDULE_MAX = 12.0
+# dayofweek is a bitmask, one bit per day (0x01 Sunday ... 0x40 Saturday). The
+# line carries no device name: it only counts if one thermostat reads that group.
+SCHEDULE_READ_RESPONSE = re.compile(
+    r"TP-WGZBA parsed scheduleGroup read response group=(\d+) dayofweek=0x([0-9a-fA-F]+)")
+ALL_DAYS = 0x7F
 # The device's answer to a schedule write only appears as a zigbee2mqtt log line
 # (zigbee-herdsman-converters, sonoff.ts, tpWgzbaWeeklySchedule); it carries no
 # device name, so schedule writes are serialized across devices.
@@ -45,6 +52,8 @@ class _Capture:
     group: str
     state: dict[str, Any] | None = None
     count: int = 0
+    days: int = 0  # dayofweek bits of the logged read responses
+    complete: bool = False  # state received after all days were logged
     event: asyncio.Event = field(default_factory=asyncio.Event)
 
 
@@ -68,9 +77,10 @@ class Z2M:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._client: Client | None = None
         self._bridge: dict[str, asyncio.Event] = {}
-        self._listeners: set[asyncio.Queue[dict[str, Any]]] = set()
+        self._listeners: set[asyncio.Queue[dict[str, Any] | None]] = set()  # None: stream ends
         self._waiters: dict[str, list[tuple[StateCheck, asyncio.Future[Result]]]] = defaultdict(list)
         self._responses: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self._groups_waiters: list[asyncio.Future[None]] = []  # next bridge/groups message
         self._captures: dict[str, _Capture] = {}
         self._schedule_ack: tuple[str, asyncio.Future[int]] | None = None  # (group, status)
         self._schedule_write_lock = asyncio.Lock()
@@ -157,6 +167,9 @@ class Z2M:
                 self.devices = data
             case "bridge/groups":
                 self.groups = data
+                for fut in self._groups_waiters:
+                    if not fut.done():
+                        fut.set_result(None)
             case "bridge/info":
                 self.info = data
             case "bridge/logging":
@@ -185,6 +198,7 @@ class Z2M:
         if capture and state.get("schedule_group_to_edit") == capture.group:
             capture.state = dict(state)
             capture.count += 1
+            capture.complete = capture.days == ALL_DAYS
             capture.event.set()
 
         for check, fut in self._waiters.get(name, []):
@@ -201,6 +215,11 @@ class Z2M:
             if m.group(1) == group and not fut.done():
                 fut.set_result(int(m.group(2), 16))
             return
+        if m := SCHEDULE_READ_RESPONSE.search(message):
+            readers = [c for c in self._captures.values() if c.group == m.group(1)]
+            if len(readers) == 1:
+                readers[0].days |= int(m.group(2), 16)
+            return
         # Best effort: zigbee2mqtt logs failed set/get commands as errors that
         # quote the friendly name, e.g. "Publish 'set' 'x' to 'Name' failed: ...".
         if data.get("level") != "error":
@@ -213,13 +232,25 @@ class Z2M:
 
     # --- events for the web frontend ----------------------------------------------------
 
-    def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
-        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1000)
+    def subscribe(self) -> asyncio.Queue[dict[str, Any] | None]:
+        """Queue of events for one client; ``None`` means the stream should end."""
+        q: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=1000)
         self._listeners.add(q)
         return q
 
-    def unsubscribe(self, q: asyncio.Queue[dict[str, Any]]) -> None:
+    def unsubscribe(self, q: asyncio.Queue[dict[str, Any] | None]) -> None:
         self._listeners.discard(q)
+
+    def close_subscribers(self) -> None:
+        """End every event stream (server shutdown). Safe to call from a signal handler."""
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._close_subscribers)
+
+    def _close_subscribers(self) -> None:
+        for q in self._listeners:
+            if q.full():
+                q.get_nowait()  # make room for the end marker
+            q.put_nowait(None)
 
     def _notify(self, event: dict[str, Any]) -> None:
         for q in self._listeners:
@@ -279,6 +310,48 @@ class Z2M:
             return True, "ok"
         return False, str(data.get("error", "unknown error"))
 
+    # --- scenes ---------------------------------------------------------------------------
+
+    async def scene_command(self, name: str, payload: dict[str, Any], check: Callable[[], bool],
+                            timeout: float = CONFIRM_TIMEOUT) -> Result:
+        """Publish a scene command (e.g. ``scene_add``) to ``<name>/set``.
+
+        zigbee2mqtt republishes bridge/devices and bridge/groups after every scene
+        command, whether it worked or not; a failure (including a non-zero status
+        from the device) is logged as "Publish 'set' 'scene_add' to '<name>' failed".
+        So: wait for the next bridge/groups, then fail on a logged error or if
+        ``check()`` (run on the updated device/group lists) is false.
+        """
+        assert self._loop is not None
+        groups: asyncio.Future[None] = self._loop.create_future()
+        error: asyncio.Future[Result] = self._loop.create_future()
+        waiter: tuple[StateCheck, asyncio.Future[Result]] = (lambda _state: False, error)
+        self._groups_waiters.append(groups)
+        self._waiters[name].append(waiter)
+        try:
+            if not self._publish(f"{name}/set", payload, write=True):
+                return True, "dry-run: not sent"
+            await asyncio.wait((groups, error), timeout=timeout,
+                               return_when=asyncio.FIRST_COMPLETED)
+            if error.done():
+                return error.result()
+            if not groups.done():
+                return False, f"no confirmation within {timeout:g}s (see zigbee2mqtt log)"
+            if not check():
+                return False, "zigbee2mqtt does not list the expected scenes afterwards"
+            return True, "ok"
+        finally:
+            self._groups_waiters.remove(groups)
+            self._waiters[name].remove(waiter)
+
+    def set(self, name: str, payload: dict[str, Any]) -> bool:
+        """Publish ``<name>/set`` without waiting for confirmation; False in dry-run mode."""
+        return self._publish(f"{name}/set", payload, write=True)
+
+    def scene_recall(self, name: str, scene: int) -> bool:
+        """Recall a stored scene on a light or group; False in dry-run mode."""
+        return self._publish(f"{name}/set", {"scene_recall": scene}, write=True)
+
     # --- thermostat schedules -------------------------------------------------------------
 
     async def load_schedule_group(self, ieee: str, name: str, group: str) -> bool:
@@ -287,8 +360,10 @@ class Z2M:
         Selecting ``schedule_group_to_edit`` (zigbee2mqtt-side only) makes the
         converter read that group from the device. zigbee2mqtt first publishes
         the selection with the previous group's (cached) schedule, then one
-        state per day as the device answers. We keep the last state once the
-        device has been quiet for ``SCHEDULE_IDLE`` seconds.
+        state per day as the device answers. We keep the state that follows
+        the seventh logged day; without logged days, the last state once the
+        device has been quiet for ``SCHEDULE_IDLE`` seconds. A read with some
+        but not all days logged fails: the missing days would be stale.
         Caller must hold ``self.locks[ieee]``.
         """
         assert self._loop is not None
@@ -305,10 +380,15 @@ class Z2M:
                 except TimeoutError:
                     if capture.count > 1:  # selection echo + at least one device answer
                         break
+                if capture.complete:
+                    break
         finally:
             del self._captures[name]
             self.schedule_loading.discard((ieee, group))
-        ok = capture.state is not None and capture.count > 1
+        ok = (capture.state is not None and capture.count > 1
+              and capture.days in (0, ALL_DAYS))
+        if capture.days not in (0, ALL_DAYS):
+            log.warning("%s: schedule group %s read incomplete (days 0x%02x)", name, group, capture.days)
         if ok:
             self.schedules[ieee][group] = {
                 d: capture.state.get(f"weekly_schedule_{d}") for d in schedule.DAYS}

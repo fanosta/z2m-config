@@ -51,12 +51,24 @@ class Oidc(Model):
         return v.rstrip("/")
 
 
+class ScenePresets(Model):
+    url: str  # e.g. https://ha.example.com/assets/scene_presets/scene_presets.json
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        if not v.startswith(("https://", "http://")):
+            raise ValueError("must be an http(s) URL")
+        return v
+
+
 class Config(Model):
     host: str = "127.0.0.1"
     port: int = 8000
     base_topic: str = "zigbee2mqtt"
     mqtt: Mqtt = Mqtt()
     oidc: Oidc | None = None  # no authentication if unset
+    scene_presets: ScenePresets | None = None  # no scene editor if unset
 
 
 def load(path: Path) -> Config:

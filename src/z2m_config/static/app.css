@@ -114,3 +114,21 @@
   height: .625rem;
   border-radius: 1rem; /* gradient set inline from the temperature stops */
 }
+
+/* Scene preset picker on the light page. */
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: .5rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+.preset-tile { min-width: 0; }
+.preset-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover; /* the integration's images are square */
+  border-radius: var(--bs-border-radius-sm);
+  margin-bottom: .25rem;
+}

@@ -27,6 +27,10 @@
         <li class="nav-item" role="presentation">
           <a class="nav-link" href="/thermostat" data-bs-toggle="tab" data-bs-target="#thermostats" role="tab">Thermostat</a>
         </li>
+        <!-- tab trigger for /light/<name>; shown by common.js, not in the menu -->
+        <li class="nav-item d-none" role="presentation">
+          <a id="light-link" class="nav-link" data-bs-toggle="tab" data-bs-target="#light" role="tab">Light</a>
+        </li>
       </ul>
       <div class="d-flex align-items-center gap-2 ms-auto">
         <span id="dry-run" class="badge text-bg-info d-none" title="Writes are logged by the server, not published">dry run</span>
@@ -49,6 +53,7 @@
     <!-- the page matching the URL is shown by common.js -->
     <section id="lights" class="tab-pane fade" role="tabpanel"></section>
     <section id="thermostats" class="tab-pane fade" role="tabpanel"></section>
+    <section id="light" class="tab-pane fade" role="tabpanel"></section>
   </main>
 
 
@@ -58,5 +63,6 @@
           integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
   <script type="module" src="/lights.js"></script>
   <script type="module" src="/heating.js"></script>
+  <script type="module" src="/light.js"></script>
 </body>
 </html>

@@ -8,16 +8,19 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
+import httpx2
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.sse import EventSourceResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import auth
 from . import devices as dev
-from .config import Oidc
+from . import presets as pre
+from .config import Oidc, ScenePresets
 from .z2m import Z2M
 
 log = logging.getLogger(__name__)
@@ -25,6 +28,7 @@ log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 GET_SPACING = 0.1  # seconds between /get requests, to not flood the Zigbee mesh
 PAGES = ("/lights", "/thermostat")  # single-page app; the frontend picks the tab by path
+LIGHT_PAGE = "/light/"  # + friendly name: scenes of one light or group
 
 
 class ApplyRequest(BaseModel):
@@ -36,7 +40,32 @@ class ChangeResult(BaseModel):
     message: str
 
 
-def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
+class PreviewRequest(BaseModel):
+    preset: str
+    brightness: int | None = Field(None, ge=1, le=dev.BRIGHTNESS_MAX)
+
+
+def create_app(z2m: Z2M, oidc: Oidc | None = None,
+               scene_presets: ScenePresets | None = None) -> FastAPI:
+    preset_cache: list[pre.PresetData] = []  # zero or one element
+    preset_lock = asyncio.Lock()
+    # Light or group name -> light name -> /set payload restoring the state the
+    # light had before the first preview. Lights with unknown state are missing.
+    previews: dict[str, dict[str, dict[str, Any]]] = {}
+
+    async def load_presets(refresh: bool = False) -> pre.PresetData:
+        if scene_presets is None:
+            raise HTTPException(404, "scene presets are not configured")
+        async with preset_lock:
+            if refresh or not preset_cache:
+                try:
+                    data = await pre.fetch(scene_presets.url)
+                except (httpx2.HTTPError, ValueError) as e:
+                    log.warning("loading scene presets from %s failed: %s", scene_presets.url, e)
+                    raise HTTPException(502, f"loading scene presets failed: {e}") from e
+                preset_cache[:] = [data]
+            return preset_cache[0]
+
     def device(ieee: str) -> dict[str, Any]:
         for d in z2m.devices:
             if d["ieee_address"] == ieee:
@@ -67,8 +96,45 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
             if dev.is_thermostat(d):
                 await refresh_thermostat(d, list(dev.SCHEDULE_GROUPS), settings=True)
 
+    def scene_target(op: dev.Op) -> str:
+        """Friendly name of the op's light (ieee) or group (id)."""
+        if isinstance(op.target, int):
+            group = next((g for g in z2m.groups if g["id"] == op.target), None)
+            if group is None:
+                raise HTTPException(404, f"unknown group {op.target}")
+            return group["friendly_name"]
+        return device(op.target)["friendly_name"]
+
+    def current_scene_ids(name: str) -> set[int]:
+        found = dev.find_entity(name, z2m.devices, z2m.groups)
+        if found is None:
+            return set()
+        kind, entity = found
+        scenes = dev.group_scenes(entity) if kind == "group" else dev.device_scenes(entity)
+        return {s["id"] for s in scenes}
+
+    async def run_scene_op(op: dev.Op) -> tuple[bool, str]:
+        name = scene_target(op)
+        scene = op.payload["scene"]
+        if op.kind == "scene_remove":
+            return await z2m.scene_command(name, {"scene_remove": scene},
+                                           lambda: scene not in current_scene_ids(name))
+        failed = []
+        lights = op.payload["lights"]
+        for light, payload in lights:
+            ok, message = await z2m.scene_command(light, payload,
+                                                  lambda: scene in current_scene_ids(name))
+            if not ok:
+                failed.append(f"{light}: {message}")
+            await asyncio.sleep(GET_SPACING)
+        if failed:
+            return False, f"stored on {len(lights) - len(failed)}/{len(lights)} lights; " + "; ".join(failed)
+        return True, "dry-run: not sent" if z2m.dry_run else "ok"
+
     async def run_op(op: dev.Op) -> tuple[bool, str]:
         match op.kind:
+            case "scene_add" | "scene_remove":
+                return await run_scene_op(op)
             case "device_options":
                 return await z2m.bridge_request("device/options",
                                                 {"id": op.target, "options": op.payload})
@@ -128,9 +194,69 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
         await refresh_thermostat(d, groups, settings)
         return {"ok": True}
 
+    @app.get("/api/scene-presets")
+    async def scene_presets_data(refresh: bool = False) -> dict[str, Any]:
+        data = (await load_presets(refresh)).model_dump(by_alias=True)
+        assert scene_presets is not None  # load_presets raises 404 otherwise
+        for p in data["presets"]:
+            # the browser loads the images from Home Assistant directly
+            p["imgUrl"] = pre.image_url(scene_presets.url, p["img"]) if p["img"] else None
+        return data
+
+    @app.get("/api/light/{name:path}")
+    def light(name: str) -> dict[str, Any]:
+        view = dev.light_view(name, z2m.devices, z2m.groups)
+        if view is None:
+            raise HTTPException(404, f"no light or group named {name!r}")
+        return {**view, "preview": name in previews}
+
+    @app.post("/api/light/{name:path}/preview")
+    async def preview(name: str, req: PreviewRequest) -> dict[str, Any]:
+        """Show a preset on the lights; the first preview remembers their state.
+
+        All lights are sent at once and without ``transition``, so they change
+        together with their own ``transition`` option.
+        """
+        found = dev.find_entity(name, z2m.devices, z2m.groups)
+        if found is None:
+            raise HTTPException(404, f"no light or group named {name!r}")
+        kind, entity = found
+        lights = dev.group_lights(entity, z2m.devices) if kind == "group" else [entity]
+        preset = (await load_presets()).find(req.preset)
+        if preset is None:
+            raise HTTPException(404, f"unknown preset {req.preset!r}")
+        states = dev.preset_states(lights, preset, req.brightness)
+        if name not in previews:
+            saved = {light: dev.restore_payload(z2m.state.get(light, {})) for light, _ in states}
+            previews[name] = {light: p for light, p in saved.items() if p is not None}
+        unknown = [light for light, _ in states if light not in previews[name]]
+        sent = [z2m.set(light, state) for light, state in states]
+        return {"sent": any(sent), "unknown": unknown}
+
+    @app.post("/api/light/{name:path}/preview/end")
+    def preview_end(name: str, restore: bool = True) -> dict[str, int]:
+        """End a preview, by default restoring the state from before it (all lights at once)."""
+        saved = previews.pop(name, {})
+        if restore:
+            for light, payload in saved.items():
+                z2m.set(light, payload)
+        return {"restored": len(saved) if restore else 0}
+
+    @app.post("/api/light/{name:path}/scenes/{scene}/recall")
+    def scene_recall(name: str, scene: int) -> dict[str, bool]:
+        if dev.find_entity(name, z2m.devices, z2m.groups) is None:
+            raise HTTPException(404, f"no light or group named {name!r}")
+        return {"sent": z2m.scene_recall(name, scene)}
+
     @app.post("/api/apply")
     async def apply(req: ApplyRequest) -> list[ChangeResult]:
-        ops, errors = dev.plan_ops(req.changes, z2m.devices, z2m.groups)
+        presets = None
+        if scene_presets is not None and any(isinstance(c, dev.SceneAdd) for c in req.changes):
+            try:
+                presets = await load_presets()
+            except HTTPException:
+                pass  # scene_add changes fail validation with "presets are not available"
+        ops, errors = dev.plan_ops(req.changes, z2m.devices, z2m.groups, presets)
         results = {i: ChangeResult(ok=False, message=m) for i, m in errors.items()}
         for op in ops:
             ok, message = await run_op(op)
@@ -143,7 +269,10 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
         q = z2m.subscribe()
         try:
             while not await request.is_disconnected():
-                yield await q.get()
+                event = await q.get()
+                if event is None:  # server shutdown: let the connection close
+                    return
+                yield event
         finally:
             z2m.unsubscribe(q)
 
@@ -153,6 +282,12 @@ def create_app(z2m: Z2M, oidc: Oidc | None = None) -> FastAPI:
 
     for path in PAGES:
         app.add_api_route(path, lambda: FileResponse(STATIC / "index.html"), include_in_schema=False)
+    app.add_api_route(LIGHT_PAGE + "{name:path}", lambda name: FileResponse(STATIC / "index.html"),
+                      include_in_schema=False)
+
+    @app.get("/lights/{name:path}", include_in_schema=False)
+    def light_redirect(name: str) -> RedirectResponse:
+        return RedirectResponse(LIGHT_PAGE + quote(name, safe=""), status_code=308)
 
     app.mount("/", StaticFiles(directory=STATIC), name="static")
     return app

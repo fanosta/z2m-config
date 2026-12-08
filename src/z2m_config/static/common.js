@@ -67,8 +67,10 @@ const failed = new Map(); // key -> error message from the last apply
 const storeListeners = new Set();
 let dryRun = false;
 
-export const changeKey = (c) => [c.kind, c.ieee ?? c.id, c.group, c.key ?? Object.keys(c.days)[0]]
-  .filter((p) => p !== undefined).join("|");
+// Adding and removing the same scene replace each other.
+export const changeKey = (c) => [c.kind.startsWith("scene_") ? "scene" : c.kind, c.ieee ?? c.id, c.group,
+  c.key ?? c.scene ?? Object.keys(c.days)[0]]
+  .filter((p) => p !== undefined && p !== null).join("|");
 
 export const store = {
   get: (key) => staged.get(key)?.change,
@@ -181,16 +183,42 @@ function connectEvents() {
   };
 }
 
-// --- pages: each tab has its own URL (/lights, /thermostat) ------------------------------
+// --- pages: each tab has its own URL (/lights, /thermostat, /light/<name>) ----------------
 //
 // Switching pages uses the History API instead of a page load, so staged changes
 // survive. Bootstrap's tab plugin prevents the default navigation on click.
 
 const pageLinks = [...document.querySelectorAll("[data-bs-toggle=tab][href]")];
+const lightLink = document.getElementById("light-link");
+const pageListeners = new Set();
+
+export const LIGHT_PAGE = "/light/";
+export const lightPath = (name) => LIGHT_PAGE + encodeURIComponent(name);
+
+// Called with the path whenever the shown page changes, also between two /light/ pages.
+export function onPageChange(fn) {
+  pageListeners.add(fn);
+}
+
+export function navigate(path) {
+  if (location.pathname !== path) history.pushState(null, "", path);
+  showPage(path);
+}
+
+// Link that switches pages without a page load (keeps staged changes).
+export function pageLink(path, ...children) {
+  return el("a", { href: path, onclick: (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    navigate(path);
+  } }, ...children);
+}
 
 function showPage(path) {
-  const link = pageLinks.find((a) => a.getAttribute("href") === path) ?? pageLinks[0];
+  const link = path.startsWith(LIGHT_PAGE) ? lightLink
+    : pageLinks.find((a) => a.getAttribute("href") === path) ?? pageLinks[0];
   bootstrap.Tab.getOrCreateInstance(link).show();
+  for (const fn of pageListeners) fn(path);
 }
 
 for (const link of pageLinks) {
@@ -301,4 +329,25 @@ export function pendingBadge(key) {
   if (error) return el("span", { class: "badge text-bg-danger ms-1", title: error }, "failed");
   if (store.get(key)) return el("span", { class: "badge text-bg-warning ms-1" }, "pending");
   return null;
+}
+
+// --- colours ------------------------------------------------------------------------------
+
+// CSS colour for CIE xy (sRGB, gamma-corrected, scaled so the brightest channel is 255).
+export function xyToRgb(x, y) {
+  const Y = 1;
+  const X = (Y / y) * x;
+  const Z = (Y / y) * (1 - x - y);
+  const lin = [
+    X * 3.2406 - Y * 1.5372 - Z * 0.4986,
+    -X * 0.9689 + Y * 1.8758 + Z * 0.0415,
+    X * 0.0557 - Y * 0.2040 + Z * 1.0570,
+  ].map((c) => Math.max(c, 0));
+  const max = Math.max(...lin, 1e-6);
+  const rgb = lin.map((c) => {
+    c /= max;
+    c = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(255 * c);
+  });
+  return `rgb(${rgb.join(" ")})`;
 }

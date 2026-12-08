@@ -1,7 +1,7 @@
 // Lights tab: Hue bulb table (power-on attributes + z2m options) and groups table.
 
-import { api, busy, changeKey, control, el, markControl, onEvent, onStoreChange, renderer, stageValue, store, toast }
-  from "./common.js";
+import { api, busy, changeKey, control, el, lightPath, markControl, onEvent, onStoreChange, pageLink, renderer,
+  stageValue, store, toast } from "./common.js";
 
 const root = document.getElementById("lights");
 let data = null;
@@ -137,7 +137,7 @@ function bulbTable() {
         });
         return el("tr", {},
           el("td", {}, check),
-          el("td", { class: "text-nowrap fw-medium" }, r.name),
+          el("td", { class: "text-nowrap fw-medium" }, pageLink(lightPath(r.name), r.name)),
           el("td", { class: "small text-nowrap", title: r.description }, r.model),
           el("td", { class: "small" }, r.firmware ?? "—"),
           el("td", { class: "small" }, r.lqi ?? "—"),
@@ -151,7 +151,7 @@ function groupTable() {
       el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "ID"), el("th", {}, "Members"),
         data.group_columns.map((c) => el("th", {}, c.label)))),
       el("tbody", {}, data.groups.map((g) => el("tr", {},
-        el("td", { class: "fw-medium" }, g.name),
+        el("td", { class: "fw-medium" }, pageLink(lightPath(g.name), g.name)),
         el("td", { class: "small" }, g.id),
         el("td", { class: "small" }, g.members),
         data.group_columns.map((c) => cellTd(c, g.id, g.name, g.cells[c.id])))))));

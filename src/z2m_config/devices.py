@@ -6,9 +6,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import schedule
+from .presets import Preset, PresetData
 
 # --- field metadata ------------------------------------------------------------
 #
@@ -217,6 +218,172 @@ def thermostats_view(devices: list[dict], state: dict[str, dict],
     return out
 
 
+# --- scenes --------------------------------------------------------------------------
+#
+# Scenes are stored in the bulbs (ZCL Scenes cluster) with zigbee2mqtt's
+# ``scene_add``. A light's own scenes use group 0; a group's scenes are stored
+# per member with ``group_id``, so each member can get its own colour.
+# https://www.zigbee2mqtt.io/guide/usage/scenes.html
+
+SCENE_ID_MIN, SCENE_ID_MAX = 1, 255  # scene 0 of group 0 is reserved
+BRIGHTNESS_MAX = 254
+MIRED_MIN, MIRED_MAX = 40, 600  # range of the Planckian locus approximation below
+
+Capability = Literal["color", "color_temp", "brightness"]
+
+
+def light_capability(device: dict[str, Any]) -> tuple[Capability, tuple[int, int] | None] | None:
+    """What a scene can set on this light, and its colour temperature range in mired."""
+    light = next((e for e in _definition(device).get("exposes") or [] if e.get("type") == "light"), None)
+    if light is None:
+        return None
+    features = {f.get("name"): f for f in light.get("features") or []}
+    ct = features.get("color_temp")
+    ct_range = (int(ct.get("value_min", 153)), int(ct.get("value_max", 500))) if ct else None
+    if "color_xy" in features:
+        return "color", ct_range
+    if ct is not None:
+        return "color_temp", ct_range
+    if "brightness" in features:
+        return "brightness", None
+    return None
+
+
+def planckian_xy(kelvin: float) -> tuple[float, float]:
+    """CIE 1931 xy of a black body at ``kelvin`` (Kim et al. 2002, 1667-25000 K)."""
+    t = kelvin
+    if t <= 4000:
+        x = -0.2661239e9 / t**3 - 0.2343589e6 / t**2 + 0.8776956e3 / t + 0.179910
+    else:
+        x = -3.0258469e9 / t**3 + 2.1070379e6 / t**2 + 0.2226347e3 / t + 0.240390
+    if t <= 2222:
+        y = -1.1063814 * x**3 - 1.34811020 * x**2 + 2.18555832 * x - 0.20219683
+    elif t <= 4000:
+        y = -0.9549476 * x**3 - 1.37418593 * x**2 + 2.09137015 * x - 0.16748867
+    else:
+        y = 3.0817580 * x**3 - 5.87338670 * x**2 + 3.75112997 * x - 0.37001483
+    return x, y
+
+
+def xy_to_mired(x: float, y: float, lo: int = 153, hi: int = 500) -> int:
+    """Colour temperature within [lo, hi] closest to the colour (x, y)."""
+    lo, hi = max(lo, MIRED_MIN), min(hi, MIRED_MAX)
+
+    def distance(mired: int) -> float:
+        px, py = planckian_xy(1e6 / mired)
+        return (px - x) ** 2 + (py - y) ** 2
+
+    return min(range(lo, hi + 1), key=distance)
+
+
+def find_entity(name: str, devices: list[dict], groups: list[dict]) -> tuple[str, dict] | None:
+    """The light or group with this friendly name, as ("device" | "group", entity)."""
+    for g in groups:
+        if g.get("friendly_name") == name:
+            return "group", g
+    for d in devices:
+        if d.get("friendly_name") == name and light_capability(d) is not None:
+            return "device", d
+    return None
+
+
+def group_lights(group: dict[str, Any], devices: list[dict]) -> list[dict]:
+    """Light members of a group, sorted by friendly name."""
+    ieees = {m["ieee_address"] for m in group.get("members") or []}
+    members = [d for d in devices if d["ieee_address"] in ieees and light_capability(d) is not None]
+    return sorted(members, key=lambda d: d.get("friendly_name", ""))
+
+
+def device_scenes(device: dict[str, Any]) -> list[dict[str, Any]]:
+    """The light's own scenes (group 0), from all its endpoints."""
+    scenes = {s["id"]: s for ep in (device.get("endpoints") or {}).values() for s in ep.get("scenes") or []}
+    return [scenes[i] for i in sorted(scenes)]
+
+
+def group_scenes(group: dict[str, Any]) -> list[dict[str, Any]]:
+    return sorted(group.get("scenes") or [], key=lambda s: s["id"])
+
+
+def light_view(name: str, devices: list[dict], groups: list[dict]) -> dict[str, Any] | None:
+    """Detail page of one light or group: its lights and stored scenes."""
+    found = find_entity(name, devices, groups)
+    if found is None:
+        return None
+    kind, entity = found
+    lights = group_lights(entity, devices) if kind == "group" else [entity]
+    return {
+        "kind": kind,
+        "name": name,
+        "ieee": entity.get("ieee_address"),
+        "id": entity.get("id"),
+        "members": [{"ieee": d["ieee_address"], "name": d.get("friendly_name", d["ieee_address"]),
+                     "capability": light_capability(d)[0]} for d in lights],  # type: ignore[index]
+        "scenes": group_scenes(entity) if kind == "group" else device_scenes(entity),
+    }
+
+
+def preset_states(lights: list[dict], preset: Preset,
+                  brightness: int | None = None) -> list[tuple[str, dict[str, Any]]]:
+    """The state the preset gives each light; light i gets preset colour i % n.
+
+    Lights without colour get the closest colour temperature; dimmable-only
+    lights get brightness only. Same rules as hass-scene_presets without shuffle.
+    """
+    bri = min(brightness if brightness is not None else max(preset.bri, 1), BRIGHTNESS_MAX)
+    out = []
+    for i, d in enumerate(lights):
+        cap = light_capability(d)
+        if cap is None:
+            continue
+        kind, ct_range = cap
+        c = preset.lights[i % len(preset.lights)]
+        state: dict[str, Any] = {"state": "ON", "brightness": bri}
+        if kind == "color":
+            state["color"] = {"x": c.x, "y": c.y}
+        elif kind == "color_temp":
+            state["color_temp"] = xy_to_mired(c.x, c.y, *(ct_range or (153, 500)))
+        out.append((d.get("friendly_name", d["ieee_address"]), state))
+    return out
+
+
+def scene_payloads(lights: list[dict], preset: Preset, *, scene: int, name: str,
+                   brightness: int | None = None, transition: float = 0,
+                   group_id: int | None = None) -> list[tuple[str, dict[str, Any]]]:
+    """One ``scene_add`` payload per light, storing its ``preset_states`` state."""
+    out = []
+    for light, state in preset_states(lights, preset, brightness):
+        add: dict[str, Any] = {"ID": scene, "name": name, "transition": transition, **state}
+        if group_id is not None:
+            add["group_id"] = group_id
+        out.append((light, {"scene_add": add}))
+    return out
+
+
+def restore_payload(state: dict[str, Any]) -> dict[str, Any] | None:
+    """``/set`` payload that brings a light back to its reported ``state``.
+
+    None if the on/off state is unknown. A light that was off is only switched
+    off: it keeps the previewed colour for the next time it is switched on.
+    """
+    power = state.get("state")
+    if power == "OFF":
+        return {"state": "OFF"}
+    if power != "ON":
+        return None
+    out: dict[str, Any] = {"state": "ON"}
+    if state.get("brightness") is not None:
+        out["brightness"] = state["brightness"]
+    color = state.get("color") or {}
+    match state.get("color_mode"):
+        case "color_temp" if state.get("color_temp") is not None:
+            out["color_temp"] = state["color_temp"]
+        case "xy" if color.get("x") is not None and color.get("y") is not None:
+            out["color"] = {"x": color["x"], "y": color["y"]}
+        case "hs" if color.get("hue") is not None and color.get("saturation") is not None:
+            out["color"] = {"hue": color["hue"], "saturation": color["saturation"]}
+    return out
+
+
 # --- changes -----------------------------------------------------------------------
 
 Value = str | int | float | bool
@@ -250,7 +417,33 @@ class Schedule(BaseModel):
     days: dict[schedule.Day, str]
 
 
-Change = Annotated[DeviceAttr | DeviceOption | GroupOption | Schedule, Field(discriminator="kind")]
+class _SceneTarget(BaseModel):
+    """A light (``ieee``) or a group (``id``)."""
+    ieee: str | None = None
+    id: int | None = None
+    scene: int = Field(ge=SCENE_ID_MIN, le=SCENE_ID_MAX)
+
+    @model_validator(mode="after")
+    def _one_target(self) -> _SceneTarget:
+        if (self.ieee is None) == (self.id is None):
+            raise ValueError("give exactly one of ieee and id")
+        return self
+
+
+class SceneAdd(_SceneTarget):
+    kind: Literal["scene_add"]
+    name: str = Field(min_length=1, max_length=64)
+    preset: str
+    brightness: int | None = Field(None, ge=1, le=BRIGHTNESS_MAX)
+    transition: float = Field(0, ge=0, le=300)
+
+
+class SceneRemove(_SceneTarget):
+    kind: Literal["scene_remove"]
+
+
+Change = Annotated[DeviceAttr | DeviceOption | GroupOption | Schedule | SceneAdd | SceneRemove,
+                   Field(discriminator="kind")]
 
 
 class ChangeError(ValueError):
@@ -297,21 +490,23 @@ def editable_attr(device: dict[str, Any], prop: str) -> dict[str, Any] | None:
 @dataclass
 class Op:
     """One MQTT write covering one or more changes."""
-    kind: Literal["set", "schedule", "device_options", "group_options"]
+    kind: Literal["set", "schedule", "device_options", "group_options", "scene_add", "scene_remove"]
     target: str | int  # ieee address or group id
     payload: dict[str, Any] = field(default_factory=dict)
     indices: list[int] = field(default_factory=list)
     group: str | None = None  # schedule group for kind == "schedule"
 
 
-def plan_ops(changes: list[Change], devices: list[dict],
-             groups: list[dict]) -> tuple[list[Op], dict[int, str]]:
+def plan_ops(changes: list[Change], devices: list[dict], groups: list[dict],
+             presets: PresetData | None = None) -> tuple[list[Op], dict[int, str]]:
     """Validate changes and batch them into one write per target.
 
+    Scene changes are not batched: each becomes its own op.
     Returns the ops and a map of change index -> validation error.
     """
     by_ieee = {d["ieee_address"]: d for d in devices}
-    group_ids = {g["id"] for g in groups}
+    by_group = {g["id"]: g for g in groups}
+    group_ids = set(by_group)
     ops: dict[tuple, Op] = {}
     errors: dict[int, str] = {}
 
@@ -322,6 +517,10 @@ def plan_ops(changes: list[Change], devices: list[dict],
 
     for i, ch in enumerate(changes):
         try:
+            if isinstance(ch, SceneAdd | SceneRemove):
+                ops[("scene", i)] = _plan_scene(ch, by_ieee, by_group, presets)
+                ops[("scene", i)].indices.append(i)
+                continue
             if isinstance(ch, GroupOption):
                 if ch.id not in group_ids:
                     raise ChangeError(f"unknown group {ch.id}")
@@ -362,3 +561,31 @@ def plan_ops(changes: list[Change], devices: list[dict],
             errors[i] = str(e)
 
     return list(ops.values()), errors
+
+
+def _plan_scene(ch: SceneAdd | SceneRemove, by_ieee: dict[str, dict], by_group: dict[int, dict],
+                presets: PresetData | None) -> Op:
+    if ch.id is not None:
+        group = by_group.get(ch.id)
+        if group is None:
+            raise ChangeError(f"unknown group {ch.id}")
+        lights, target, group_id = group_lights(group, list(by_ieee.values())), ch.id, ch.id
+        if not lights:
+            raise ChangeError(f"group {group.get('friendly_name', ch.id)} has no lights")
+    else:
+        assert ch.ieee is not None
+        dev = by_ieee.get(ch.ieee)
+        if dev is None or light_capability(dev) is None:
+            raise ChangeError(f"{ch.ieee} is not a light")
+        lights, target, group_id = [dev], ch.ieee, None
+
+    if isinstance(ch, SceneRemove):
+        return Op("scene_remove", target, {"scene": ch.scene})
+    if presets is None:
+        raise ChangeError("scene presets are not available")
+    preset = presets.find(ch.preset)
+    if preset is None:
+        raise ChangeError(f"unknown preset {ch.preset!r}")
+    payloads = scene_payloads(lights, preset, scene=ch.scene, name=ch.name,
+                              brightness=ch.brightness, transition=ch.transition, group_id=group_id)
+    return Op("scene_add", target, {"scene": ch.scene, "lights": payloads})

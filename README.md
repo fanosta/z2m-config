@@ -8,6 +8,11 @@ Small local web UI for long-term [zigbee2mqtt](https://www.zigbee2mqtt.io/) sett
   - Firmware and LQI are shown read-only.
   - A second table shows groups with their `optimistic` and `retain` options.
   - Bulk edit applies one value to all selected bulbs.
+  - Each bulb and group name links to its own page with the Zigbee scenes stored in it.
+- **Scenes:** one page per light or group, at `/light/<name>`.
+  - Lists the scenes stored in the bulbs, with **Recall** and **Delete**.
+  - **Preview** shows a preset on the lights before it is stored, and restores their previous state afterwards.
+  - Adds scenes from the presets of [hass-scene_presets](https://github.com/Hypfer/hass-scene_presets) (see [Scenes](#scenes)).
 - **Thermostat:** for the SONOFF TP-WGZBA.
   - Weekly schedule for all 3 schedule groups, edited directly on the day bars:
     - click a period to open a popover: temperature (type it or use the spinner), **Add transition** (splits the period in the middle), **Delete**; Esc or a click outside closes it
@@ -18,7 +23,7 @@ Small local web UI for long-term [zigbee2mqtt](https://www.zigbee2mqtt.io/) sett
   - Sets the active schedule group.
   - Long-term settings: heating, protection, display and radar.
 
-The two pages have their own URLs: `/lights` and `/thermostat`. `/` redirects to `/lights`.
+The pages have their own URLs: `/lights`, `/thermostat` and `/light/<name>`. `/` redirects to `/lights`, and `/lights/<name>` redirects to `/light/<name>`.
 
 Edits are staged first. **Apply** publishes them and reports a result for each change.
 
@@ -44,6 +49,9 @@ mqtt:
   password: "..."
   tls: true
   cafile: /etc/ssl/certs/my-ca.pem   # optional; system CAs otherwise
+
+scene_presets:              # optional; without it scenes can't be added
+  url: https://ha.example.com/assets/scene_presets/scene_presets.json
 
 oidc:                       # optional; without it there is no login
   issuer: https://id.example.com
@@ -80,6 +88,27 @@ podman run --rm -p 127.0.0.1:8090:8000 \
 
 Inside the container the config must set `host: 0.0.0.0`. The server runs as uid 65534, so that uid must be able to read the config file.
 
+## Scenes
+
+Scenes are stored in the bulbs (Zigbee Scenes cluster), so remotes, zigbee2mqtt and Home Assistant can recall them without z2m-config or Home Assistant's integration.
+
+- **Light:** a scene is stored with group 0 and recalled on the light.
+- **Group:** every light in the group gets its own `scene_add` with the group's ID, so each light can have a different colour. The group recalls it.
+
+The presets come from the Home Assistant integration [hass-scene_presets](https://github.com/Hypfer/hass-scene_presets) (Apache-2.0). It serves them, custom presets included, without login at `/assets/scene_presets/scene_presets.json`; set that URL as `scene_presets.url`. The preset images are served next to it, also without login; the browser loads them from there, so that URL must be reachable from the browser too. Only the data is used; z2m-config writes the scenes itself. The colours are assigned like the integration does without shuffle:
+
+- light *i* (sorted by name) gets preset colour *i* mod *n*
+- lights with colour get the xy colour
+- colour-temperature-only lights get the closest colour temperature on the Planckian locus, within their range
+- dimmable-only lights get brightness only
+
+A scene ID that is already in use is replaced. Scene IDs go from 1 to 255.
+
+**Preview** sets the chosen preset on all lights at once, without storing a scene; changing the preset or brightness updates it. It sends no `transition`, so each light uses its own `transition` option (Lights page). The server remembers each light's last reported state (on/off, brightness, colour) from before the first preview. **End preview** restores it, **Keep lights** leaves the lights as they are. Leaving the page also restores it. Limits:
+
+- A light without a reported state is not restored.
+- A light that was off is only switched off again. It shows the previewed colour when it is next switched on.
+
 ## How it talks to zigbee2mqtt
 
 | What | MQTT |
@@ -88,6 +117,8 @@ Inside the container the config must set `host: 0.0.0.0`. The server runs as uid
 | Read attributes | `<name>/get`, then state on `<name>` |
 | Device attributes, schedules | `<name>/set`, confirmed by the next matching state message |
 | Options | `bridge/request/{device,group}/options`, confirmed by `bridge/response/...` |
+| Scenes | `scene_add`/`scene_remove` on `<name>/set`, confirmed by the next `bridge/groups` (zigbee2mqtt logs failures to `bridge/logging`) |
+| Preview | `state`/`brightness`/`color`/`color_temp` on each light's `<name>/set`, all at once, not confirmed |
 
 Device state is not retained. On startup and on **Refresh**/**Reload** the server sends `/get` requests, 100 ms apart, so the Zigbee mesh is not flooded.
 
@@ -95,7 +126,8 @@ Thermostat schedule groups work like this:
 
 - zigbee2mqtt only keeps the schedule of the group selected with `schedule_group_to_edit`. That setting lives in zigbee2mqtt and is never written to the device.
 - To read a group, the server selects it. The device then answers with one message per day.
-- A group counts as loaded once the device has been quiet for 1.5 s.
+- A group counts as loaded once all 7 days have arrived (about 3.6 s), told by zigbee2mqtt's `parsed scheduleGroup read response` log lines (needs `log_level: info`). A read that misses a day fails instead of keeping a stale day.
+- Without those log lines, a group counts as loaded once the device has been quiet for 1.5 s.
 - If a group looks stale, use **Reload group**.
 
 ## Development
@@ -110,4 +142,5 @@ uv run pytest
 - `src/z2m_config/app.py`: FastAPI routes and server-sent events.
 - `src/z2m_config/auth.py`: OIDC login, session cookie and the login-required middleware.
 - `src/z2m_config/config.py`: the YAML config file.
+- `src/z2m_config/presets.py`: loads the scene presets from Home Assistant.
 - `src/z2m_config/static/`: Bootstrap 5.3 frontend in vanilla JS ES modules, with no build step.
