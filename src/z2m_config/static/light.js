@@ -125,7 +125,7 @@ function previewControls(preset) {
   const keep = el("button", { class: "btn btn-sm btn-outline-secondary", type: "button",
     title: "End the preview and leave the lights as they are" }, "Keep lights");
   keep.addEventListener("click", () => busy(keep, () => endPreview(false)));
-  return [restore, keep, el("span", { class: "badge text-bg-info" }, "previewing")];
+  return [restore, keep]; // the "previewing" badge is in the card header (render)
 }
 
 // --- rendering ------------------------------------------------------------------------------
@@ -183,7 +183,7 @@ function presetPicker() {
   const empty = el("div", { class: "small text-body-secondary", hidden: true }, "No presets match.");
   const grid = el("div", { class: "preset-grid" }, presets.presets.map((p) => presetTile(p).button), empty);
   applyFilter(grid);
-  const search = el("input", { class: "form-control form-control-sm", type: "search", value: form.search,
+  const search = el("input", { class: "form-control form-control-sm preset-search", type: "search", value: form.search,
     placeholder: "Search presets…", "aria-label": "Search presets", style: "max-width: 16rem" });
   search.addEventListener("input", () => {
     form.search = search.value;
@@ -338,12 +338,14 @@ function render() {
       el("h1", { class: "h4 mb-0" }, data.name),
       el("span", { class: "badge text-bg-secondary" }, kind)),
     el("div", { class: "card mb-3" },
+      el("div", { class: "card-header d-flex align-items-center gap-2" },
+        el("h2", { class: "h6 mb-0" }, "Add scene from preset"),
+        data.preview && el("span", { class: "badge text-bg-primary ms-auto" }, "previewing")),
+      addForm()),
+    el("div", { class: "card" },
       el("div", { class: "card-header" }, el("h2", { class: "h6 mb-0" }, "Scenes ",
         el("span", { class: "badge text-bg-secondary" }, data.scenes.length))),
-      sceneTable()),
-    el("div", { class: "card" },
-      el("div", { class: "card-header" }, el("h2", { class: "h6 mb-0" }, "Add scene from preset")),
-      addForm()));
+      sceneTable()));
   const grid = root.querySelector(".preset-grid");
   if (grid) grid.scrollTop = gridScroll;
 }
@@ -366,6 +368,15 @@ function showLight(path) {
 onPageChange(showLight);
 window.addEventListener("pagehide", () => {
   if (name && data?.preview) navigator.sendBeacon(`${previewPath()}/end`);
+});
+// Cmd+F (macOS) / Ctrl+F: search the presets instead of the page, while it is shown.
+document.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() !== "f" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+  const search = location.pathname.startsWith(LIGHT_PAGE) && root.querySelector(".preset-search");
+  if (!search) return; // presets not loaded: keep the browser's find
+  e.preventDefault();
+  search.focus();
+  search.select();
 });
 showLight(location.pathname); // common.js showed the first page before this module loaded
 onStoreChange(() => name && data && view.request());
